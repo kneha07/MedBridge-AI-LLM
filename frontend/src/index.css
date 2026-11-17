@@ -481,3 +481,43 @@ label:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
 .guard-chain li[data-optional] { opacity: .65; border-style: dashed; }
 .guard-ok { display: flex; align-items: center; gap: 7px; margin-top: 10px; font-size: 13.5px; font-weight: 600; color: #166534; }
 .guard-step-flag { margin-left: 10px; font-size: 11.5px; font-weight: 700; color: #92400e; background: #fef3c7; border: 1px solid #fde68a; padding: 2px 8px; border-radius: 100px; vertical-align: 2px; }
+
+/* Evaluation tab */
+.ev-root { max-width: 1080px; margin: 0 auto; padding: 28px 24px 56px; }
+.ev-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.ev-tile { background: white; border: 1px solid #e7e5e4; border-radius: 18px; padding: 16px 18px; box-shadow: 0 6px 24px rgba(15,23,42,0.05); }
+.ev-tile-value { font-size: 32px; font-weight: 800; letter-spacing: -1px; color: #18181b; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.ev-tile-label { font-size: 14px; font-weight: 600; color: #3f3f46; margin-top: 4px; }
+.ev-tile-note { font-size: 12.5px; color: #71717a; margin-top: 4px; line-height: 1.4; }
+.ev-card { background: white; border: 1px solid #e7e5e4; border-radius: 20px; padding: 18px 20px; box-shadow: 0 6px 24px rgba(15,23,42,0.05); margin-bottom: 16px; min-width: 0; }
+.ev-card h3 { margin: 0; font-size: 16.5px; font-weight: 800; color: #18181b; }
+.ev-sub { margin: 4px 0 10px; font-size: 13.5px; color: #71717a; line-height: 1.45; }
+.ev-note { margin: 10px 0 0; font-size: 13.5px; color: #52525b; line-height: 1.5; }
+.ev-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 16px; }
+.ev-two > .ev-card { margin-bottom: 0; }
+.ev-two + .ev-two, .ev-two + .ev-card, .ev-two + details { margin-top: 16px; }
+.ev-legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: #3f3f46; margin: 2px 0 8px; }
+.ev-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ev-legend i { width: 14px; height: 4px; border-radius: 2px; display: inline-block; animation: none; }  /* not the chat typing dots (span > i) */
+.ev-tip { position: absolute; pointer-events: none; background: #18181b; color: white; border-radius: 10px; padding: 8px 10px; font-size: 12.5px; min-width: 170px; box-shadow: 0 8px 24px rgba(0,0,0,0.2); z-index: 3; }
+.ev-tip-title { font-weight: 700; margin-bottom: 4px; }
+.ev-tip-row { display: flex; align-items: center; gap: 7px; }
+.ev-tip-row i { width: 12px; height: 3px; border-radius: 2px; }
+.ev-tip-row span { flex: 1; color: #d4d4d8; }
+.ev-tip-row strong { font-variant-numeric: tabular-nums; }
+.ev-table { width: 100%; border-collapse: collapse; font-size: 13.5px; margin-top: 6px; }
+.ev-table th { text-align: left; font-weight: 700; color: #52525b; font-size: 12.5px; padding: 6px 8px; border-bottom: 1px solid #e7e5e4; }
+.ev-table td { padding: 7px 8px; border-bottom: 1px solid #f5f5f4; color: #18181b; }
+.ev-table td.num { font-variant-numeric: tabular-nums; }
+.ev-tabletoggle { margin-top: 8px; }
+.ev-tabletoggle summary, .ev-caveats summary { cursor: pointer; font-size: 13.5px; font-weight: 700; color: #0f766e; }
+.ev-tabletoggle .ev-table { display: block; overflow-x: auto; }
+.ev-agent { padding: 10px 0; border-top: 1px solid #f5f5f4; }
+.ev-agent:first-of-type { border-top: none; }
+.ev-pill { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; color: #166534; background: #dcfce7; border-radius: 100px; padding: 2px 9px; }
+.ev-seq { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 7px; }
+.ev-seq span { font-size: 12px; color: #3f3f46; background: #f5f5f4; border: 1px solid #e7e5e4; border-radius: 100px; padding: 2px 8px; }
+.ev-caveats ul { margin: 10px 0 0; padding-left: 20px; font-size: 14px; color: #3f3f46; line-height: 1.55; }
+.ev-sources { list-style: none; padding-left: 0 !important; font-size: 12.5px !important; }
+.ev-sources span { color: #71717a; margin-left: 6px; }
+@media (max-width: 560px) { .ev-root { padding: 20px 16px 40px; } .ev-tile-value { font-size: 26px; } }

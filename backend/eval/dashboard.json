@@ -1,0 +1,249 @@
+{
+ "generated_at": "2026-11-17",
+ "model": "Claude Sonnet 4.6 on Amazon Bedrock",
+ "chat": {
+  "first": {
+   "label": "First set",
+   "n": 36,
+   "rag": [
+    {
+     "correct": 27,
+     "n_answerable": 30,
+     "cited": 30,
+     "handled": 5,
+     "n_unanswerable": 6,
+     "errors": 0
+    }
+   ],
+   "plain": [
+    {
+     "correct": 22,
+     "n_answerable": 30,
+     "cited": null,
+     "handled": 3,
+     "n_unanswerable": 6,
+     "errors": 0
+    }
+   ],
+   "static": [
+    {
+     "correct": 11,
+     "n_answerable": 30,
+     "cited": null,
+     "handled": 6,
+     "n_unanswerable": 6,
+     "errors": 0
+    }
+   ]
+  },
+  "heldout": {
+   "label": "Held-out set",
+   "n": 20,
+   "rag": [
+    {
+     "correct": 14,
+     "n_answerable": 16,
+     "cited": 16,
+     "handled": 4,
+     "n_unanswerable": 4,
+     "errors": 0
+    },
+    {
+     "correct": 15,
+     "n_answerable": 16,
+     "cited": 16,
+     "handled": 4,
+     "n_unanswerable": 4,
+     "errors": 0
+    }
+   ],
+   "plain": [
+    {
+     "correct": 6,
+     "n_answerable": 16,
+     "cited": null,
+     "handled": 0,
+     "n_unanswerable": 4,
+     "errors": 0
+    }
+   ],
+   "static": [
+    {
+     "correct": 1,
+     "n_answerable": 16,
+     "cited": null,
+     "handled": 4,
+     "n_unanswerable": 4,
+     "errors": 0
+    }
+   ]
+  }
+ },
+ "retrieval": {
+  "n": 34,
+  "filter_on": {
+   "chunks": 191,
+   "recall@1": 0.824,
+   "recall@3": 0.971,
+   "recall@5": 1.0,
+   "mrr": 0.893,
+   "n": 34
+  },
+  "filter_off": {
+   "chunks": 191,
+   "recall@1": 0.529,
+   "recall@3": 0.794,
+   "recall@5": 0.853,
+   "mrr": 0.657,
+   "n": 34
+  }
+ },
+ "passage": {
+  "n": 69,
+  "k": [
+   1,
+   3,
+   4,
+   5,
+   10
+  ],
+  "document": [
+   0.87,
+   0.986,
+   0.986,
+   1.0,
+   1.0
+  ],
+  "passage": [
+   0.42,
+   0.71,
+   0.797,
+   0.841,
+   0.957
+  ]
+ },
+ "chunks": [
+  {
+   "size": 80,
+   "overlap": 15,
+   "chunks": 377,
+   "current": false,
+   "doc_mrr": 0.929,
+   "passage_mrr": 0.496,
+   "passage_r5": 0.739
+  },
+  {
+   "size": 160,
+   "overlap": 30,
+   "chunks": 191,
+   "current": true,
+   "doc_mrr": 0.893,
+   "passage_mrr": 0.595,
+   "passage_r5": 0.841
+  },
+  {
+   "size": 160,
+   "overlap": 0,
+   "chunks": 157,
+   "current": false,
+   "doc_mrr": 0.895,
+   "passage_mrr": 0.57,
+   "passage_r5": 0.812
+  },
+  {
+   "size": 320,
+   "overlap": 60,
+   "chunks": 97,
+   "current": false,
+   "doc_mrr": 0.914,
+   "passage_mrr": 0.661,
+   "passage_r5": 0.928
+  },
+  {
+   "size": 640,
+   "overlap": 120,
+   "chunks": 50,
+   "current": false,
+   "doc_mrr": 0.863,
+   "passage_mrr": 0.74,
+   "passage_r5": 0.928
+  }
+ ],
+ "agent": {
+  "scenarios": [
+   {
+    "name": "Standard Approval",
+    "runs": 5,
+    "success_rate": 1.0,
+    "errors": 0,
+    "sequence": [
+     "Scanning Insurance Policy",
+     "Analyzing Medical Records",
+     "Completing Authorization Form",
+     "Submitting to Payer Portal",
+     "Tracking Authorization"
+    ]
+   },
+   {
+    "name": "Denial + Auto-Appeal",
+    "runs": 5,
+    "success_rate": 1.0,
+    "errors": 0,
+    "sequence": [
+     "Scanning Insurance Policy",
+     "Analyzing Medical Records",
+     "Completing Authorization Form",
+     "Submitting to Payer Portal",
+     "Tracking Authorization",
+     "Drafting Appeal Letter"
+    ]
+   }
+  ],
+  "appeal_cited": [
+   "Aetna CPB 0236 - MRI and CT of the Spine"
+  ],
+  "note": "Run before the step-order guard was added; the review step was auto-approved."
+ },
+ "sources": [
+  {
+   "file": "eval/results/chat_bedrock_rag_full.json",
+   "date": "2026-10-29"
+  },
+  {
+   "file": "eval/results/chat_bedrock_baseline_full.json",
+   "date": "2026-10-28"
+  },
+  {
+   "file": "eval/results/chat_bedrock_static_full.json",
+   "date": "2026-10-28"
+  },
+  {
+   "file": "eval/results/heldout_rag_k4_run1.json",
+   "date": "2026-10-28"
+  },
+  {
+   "file": "eval/results/heldout_rag_k4_run2.json",
+   "date": "2026-10-28"
+  },
+  {
+   "file": "eval/results/heldout_baseline.json",
+   "date": "2026-10-28"
+  },
+  {
+   "file": "eval/results/heldout_static.json",
+   "date": "2026-10-28"
+  },
+  {
+   "file": "eval/results/retrieval_ablation.json",
+   "date": "2026-11-17"
+  },
+  {
+   "file": "eval/results/passage_eval.json",
+   "date": "2026-11-17"
+  },
+  {
+   "file": "eval/results/agent_bedrock_5.json",
+   "date": "2026-10-28"
+  }
+ ]
+}

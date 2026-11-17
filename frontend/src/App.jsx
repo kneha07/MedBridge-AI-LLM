@@ -5,13 +5,14 @@ import ChatPanel from './components/ChatPanel';
 import Landing from './components/Landing';
 import Icon from './components/Icon';
 import ProgressView from './components/ProgressView';
+import EvalDashboard from './components/EvalDashboard';
 import { HistoryPanel } from './components/ReviewPanels';
 import SignIn from './components/SignIn';
 import TeamPanel from './components/TeamPanel';
 import { API, apiFetch, getSession, setSession, setUnauthorizedHandler } from './api';
 const TERMINAL = new Set(['submitted', 'approved', 'denied', 'needs_info', 'rejected']);
 
-const TITLES = { home: 'MedBridge — Prior Authorization Assistant', workflow: 'New request — MedBridge', chat: 'Ask a question — MedBridge', history: 'Past requests — MedBridge', team: 'Team — MedBridge' };
+const TITLES = { home: 'MedBridge — Prior Authorization Assistant', workflow: 'New request — MedBridge', chat: 'Ask a question — MedBridge', history: 'Past requests — MedBridge', eval: 'Evaluation — MedBridge', team: 'Team — MedBridge' };
 
 export default function App() {
   const [view, setView]             = useState('select');   // select | form | progress | result
@@ -155,7 +156,7 @@ export default function App() {
       <nav className="nav-tabs" aria-label="Main">
         <div className="nav-tabs-inner" ref={tabsRef}>
           {pill && <span className="nav-pill" aria-hidden="true" style={{ left: pill.left, top: pill.top, width: pill.width, height: pill.height }} />}
-          {[['home', 'home', 'Home'], ['workflow', 'clipboard', 'New request'], ['chat', 'message', 'Ask a question'], ['history', 'clock', 'Past requests'], ...(authOn && user?.role === 'reviewer' ? [['team', 'user', 'Team']] : [])].map(([id, icon, label]) => (
+          {[['home', 'home', 'Home'], ['workflow', 'clipboard', 'New request'], ['chat', 'message', 'Ask a question'], ['history', 'clock', 'Past requests'], ['eval', 'scale', 'Evaluation'], ...(authOn && user?.role === 'reviewer' ? [['team', 'user', 'Team']] : [])].map(([id, icon, label]) => (
             <button key={id} className={`nav-tab${!pill && mode === id ? ' no-pill' : ''}`} onClick={() => (id === 'workflow' ? startRequest() : setMode(id))} aria-current={mode === id ? 'page' : undefined}>
               <Icon name={icon} size={17} />{label}
             </button>
@@ -164,11 +165,12 @@ export default function App() {
       </nav>
 
       <main id="main" ref={mainRef} tabIndex={-1} key={mode + (mode === 'workflow' ? view : '')} className="view-enter">
-        {mode !== 'home' && <h1 className="sr-only">{{ workflow: 'New prior authorization request', chat: 'Ask a coverage question', history: 'Past requests', team: 'Team' }[mode]}</h1>}
+        {mode !== 'home' && <h1 className="sr-only">{{ workflow: 'New prior authorization request', chat: 'Ask a coverage question', history: 'Past requests', eval: 'Evaluation', team: 'Team' }[mode]}</h1>}
       {mode === 'home' && <Landing onStart={startRequest} onChat={() => setMode('chat')} />}
       {mode === 'chat' && <ChatPanel />}
       {mode === 'team' && user && <TeamPanel me={user} />}
       {mode === 'history' && <HistoryPanel items={history} onOpen={openFromHistory} />}
+      {mode === 'eval' && <EvalDashboard />}
 
       {mode === 'workflow' && <>
 

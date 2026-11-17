@@ -226,6 +226,15 @@ async def upload_patient_record(file: UploadFile = File(...), user: auth.User | 
     return {"patient_id": patient_id, "expires_in_seconds": fhir_import.UPLOAD_TTL, "summary": fhir_import.summary(record)}
 
 
+@app.get("/api/eval/summary")
+async def eval_summary(user: auth.User | None = Depends(auth.current_user)):
+    """Evaluation results for the Evaluation tab (eval/dashboard.json, built by python -m eval.summary)."""
+    path = Path(__file__).parent / "eval" / "dashboard.json"
+    if not path.exists():
+        raise HTTPException(404, "No evaluation summary yet. Run python -m eval.summary from backend/.")
+    return json.loads(path.read_text())
+
+
 @app.get("/api/patient-records/samples")
 async def list_samples():
     return SAMPLES
