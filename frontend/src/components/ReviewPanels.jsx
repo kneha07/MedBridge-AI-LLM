@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Icon from './Icon';
 import CitationDrawer from './CitationDrawer';
 import PatientTimeline from './PatientTimeline';
+import SimilarCases from './SimilarCases';
 import { requiredWeeks, therapyCheck } from './timelineRules';
 
 // Status meanings stay fixed everywhere: green = on file, amber = check it, grey = not available. Icon + label, never color alone.
@@ -102,6 +103,10 @@ export function ApprovalCard({ workflow, onDecide, user }) {
           </div>
           <div style={{ display: 'grid', gap: 8 }}>
             {checks.map(([t, st, d]) => <Check key={t} state={st} title={t} detail={d} />)}
+          </div>
+          <div style={{ marginTop: 14 }}>
+            <SimilarCases treatmentType={f.treatment_type} description={f.treatment_description}
+              diagnosis={(records.matching_diagnoses || [])[0]?.title?.replace(/ \((finding|disorder)\)$/, '') || ''} />
           </div>
           {timeline && <div style={{ marginTop: 14 }}><PatientTimeline timeline={timeline} rule={rule} source={String(records.source || '').startsWith('Uploaded') ? 'Uploaded FHIR bundle' : 'Synthea synthetic patient'} /></div>}
           {sources.length > 0 && (

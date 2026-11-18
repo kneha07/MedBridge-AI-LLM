@@ -235,6 +235,22 @@ async def eval_summary(user: auth.User | None = Depends(auth.current_user)):
     return json.loads(path.read_text())
 
 
+class SimilarCasesRequest(BaseModel):
+    treatment_type: str
+    treatment_description: str = ""
+    diagnosis: str = ""
+
+
+@app.post("/api/similar-cases")
+def similar_cases(body: SimilarCasesRequest, user: auth.User | None = Depends(auth.current_user)):
+    """Real California independent medical reviews closest to this request, and how they were decided."""
+    import imr_cases
+    try:
+        return imr_cases.similar(body.treatment_type, body.treatment_description, body.diagnosis)
+    except FileNotFoundError as e:
+        raise HTTPException(404, str(e))
+
+
 @app.get("/api/patient-records/samples")
 async def list_samples():
     return SAMPLES
@@ -347,3 +363,22 @@ async def chat_endpoint(req: ChatRequest, user: auth.User | None = Depends(auth.
 @app.get("/health")
 async def health():
     return {"status": "ok", "service": "MedBridge Platform", "version": "2.0.0"}
+
+
+# --- deployment: serve the built frontend from the same origin (set MEDBRIDGE_STATIC to its dist folder) ---
+import os as _os
+_static = _os.getenv("MEDBRIDGE_STATIC")
+if _static and Path(_static).is_dir():
+    from fastapi.staticfiles import StaticFiles
+
+    app.mount("/assets", StaticFiles(directory=Path(_static) / "assets"), name="assets")
+
+    @app.get("/{path:path}", include_in_schema=False)
+    async def spa(path: str):
+        """Files from the build, and index.html for every other path (the app routes on the client)."""
+        if path.startswith("api/"):
+            raise HTTPException(404, "Not found")
+        f = (Path(_static) / path).resolve()
+        if path and f.is_file() and Path(_static).resolve() in f.parents:
+            return FileResponse(f)
+        return FileResponse(Path(_static) / "index.html")

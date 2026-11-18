@@ -1,0 +1,16 @@
+**/node_modules
+**/__pycache__
+**/.DS_Store
+.git
+.env
+backend/venv
+backend/data
+backend/rag/.chroma
+backend/rag/corpus
+backend/medbridge.db
+backend/medbridge.db-journal
+backend/eval/results
+frontend/dist
+INFO7375_template_final_project
+presentation
+*.pdf

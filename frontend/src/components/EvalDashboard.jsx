@@ -26,7 +26,7 @@ export default function EvalDashboard() {
 
   const first = data.chat.first, held = data.chat.heldout;
   const agentRuns = data.agent.scenarios.reduce((a, s) => a + s.runs, 0);
-  const agentOk = data.agent.scenarios.reduce((a, s) => a + Math.round(s.success_rate * s.runs), 0);
+  const agentOk = data.agent.scenarios.reduce((a, s) => a + Math.round((s.success_rate || 0) * s.runs), 0);
   const cur = data.chunks.find(c => c.current);
   const line = data.chunks.filter(c => c.overlap === Math.round(c.size * 3 / 16)); // the overlap-proportional configs
 
@@ -37,7 +37,8 @@ export default function EvalDashboard() {
           note={`${first.plain[0].correct}/${first.plain[0].n_answerable} without it`} />
         <Tile value={held.rag.map(r => r.correct).join('–') + `/${held.rag[0].n_answerable}`} label="on held-out questions"
           note={`written before they were run; ${held.plain[0].correct}/${held.plain[0].n_answerable} without retrieval`} />
-        <Tile value={`${agentOk}/${agentRuns}`} label="agent runs with the expected steps" note="two scenarios, 5 runs each" />
+        <Tile value={`${agentOk}/${agentRuns}`} label="agent runs with the expected steps"
+          note={`${data.agent.model}; ${data.agent.patients.length} patient${data.agent.patients.length > 1 ? 's' : ''}, both scenarios`} />
         <Tile value={pct(data.passage.passage[3])} label="answer passage in the top 5"
           note={`right document in the top 5: ${pct(data.passage.document[3])}`} />
       </div>
@@ -94,19 +95,41 @@ export default function EvalDashboard() {
             </tbody>
           </table>
         </Card>
-        <Card title="Agent: tool sequence" sub={data.agent.note}>
+        <Card title="Agent: tool sequence" sub={`${data.agent.model}. ${data.agent.note}`}>
           {data.agent.scenarios.map(s => (
             <div key={s.name} className="ev-agent">
               <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
                 <strong>{s.name}</strong>
-                <span className="ev-pill"><Icon name="checkcircle" size={13} /> {Math.round(s.success_rate * s.runs)}/{s.runs} runs as expected · {s.errors} errors</span>
+                <span className="ev-pill" data-warn={s.success_rate < 1 || undefined}><Icon name={s.success_rate < 1 ? 'alert' : 'checkcircle'} size={13} /> {Math.round((s.success_rate || 0) * s.runs)}/{s.runs} runs as expected · {s.errors} errors</span>
               </div>
               <div className="ev-seq">{s.sequence.map((t, i) => <span key={i}>{t}</span>)}</div>
+              {s.rate_limited > 0 && (
+                <div className="ev-guard" style={{ color: '#92400e' }}>
+                  {s.rate_limited} more run{s.rate_limited === 1 ? ' was' : 's were'} cut off by the API's rate limit and are not counted.
+                </div>
+              )}
+              {s.guard && (
+                <div className="ev-guard">
+                  Guard: <strong>{s.guard.refused_calls}</strong> out-of-order call{s.guard.refused_calls === 1 ? '' : 's'} refused · <strong>{s.guard.nudges}</strong> nudge{s.guard.nudges === 1 ? '' : 's'} · <strong>{s.guard.runs_ending_incomplete}</strong> run{s.guard.runs_ending_incomplete === 1 ? '' : 's'} left incomplete
+                </div>
+              )}
+              {Object.keys(s.by_patient || {}).length > 1 && (
+                <table className="ev-table ev-mini">
+                  <thead><tr><th>Patient</th><th>As expected</th><th>Record found</th></tr></thead>
+                  <tbody>{Object.entries(s.by_patient).map(([p, v]) => (
+                    <tr key={p}><td>{p}</td>{v.runs
+                      ? <><td className="num">{v.ok}/{v.runs}</td><td className="num">{v.patient_found}/{v.runs}</td></>
+                      : <td colSpan={2} style={{ color: '#71717a' }}>not run (rate limit)</td>}</tr>
+                  ))}</tbody>
+                </table>
+              )}
             </div>
           ))}
           {data.agent.appeal_cited.length > 0 && <p className="ev-note">Appeals cited {data.agent.appeal_cited.join(', ')}.</p>}
         </Card>
       </div>
+
+      {data.similar_cases && <SimilarCasesCard r={data.similar_cases} />}
 
       <details className="ev-card ev-caveats">
         <summary>How to read these numbers, and where they come from</summary>
@@ -120,6 +143,52 @@ export default function EvalDashboard() {
         <ul className="ev-sources">{data.sources.map(s => <li key={s.file}><code>{s.file}</code> <span>{s.date}</span></li>)}</ul>
       </details>
     </Shell>
+  );
+}
+
+function SimilarCasesCard({ r }) {
+  const rel = r.relevance_top5;
+  const pairs = [['Same treatment', rel.same_treatment, rel.random_same_treatment], ['Same diagnosis', rel.same_diagnosis, rel.random_same_diagnosis]];
+  const auc = r.outcome.auc;
+  const signal = auc >= 0.6 ? 'some' : auc > 0.55 ? 'weak' : 'almost no';
+  return (
+    <Card title="Similar real reviews: are they similar, and do outcomes repeat?"
+      sub={`${r.queries} California reviews from ${r.held_out_from_year} on, each searched only against earlier years, using the case description without the reviewer's reasoning.`}>
+      <div className="ev-two" style={{ gap: 20 }}>
+        <div>
+          <Legend items={[[S1, '5 nearest reviews'], [S2, '5 random reviews, same treatment type']]} />
+          {pairs.map(([label, near, rand]) => (
+            <div key={label} className="ev-pair">
+              <div className="ev-pair-label">{label} as the query</div>
+              {[[near, S1, 'nearest'], [rand, S2, 'random']].map(([v, c, n]) => (
+                <div key={n} className="ev-pair-row" title={`${n}: ${pct(v)}`}>
+                  <i style={{ width: `${v * 100}%`, background: c }} /><span>{pct(v)}</span>
+                </div>
+              ))}
+            </div>
+          ))}
+        </div>
+        <div>
+          <div className="ev-tile-value" style={{ fontSize: 28 }}>AUC {auc.toFixed(2)}</div>
+          <p className="ev-note" style={{ marginTop: 4 }}>
+            Using the share of the {r.neighbors} nearest that overruled the plan to tell whether a review overruled it: 0.5 is chance, so the outcomes of similar cases carry {signal} signal. Base rate: {pct(r.outcome.base_rate_overruled)} overruled.
+          </p>
+          <table className="ev-table ev-mini">
+            <thead><tr><th>Nearest overruled</th><th>Reviews</th><th>Actually overruled</th></tr></thead>
+            <tbody>{r.outcome.bands.map(b => (
+              <tr key={b.neighbors_overruled}><td>{b.neighbors_overruled}</td><td className="num">{b.cases}</td><td className="num">{b.actually_overruled == null ? '—' : pct(b.actually_overruled)}</td></tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </div>
+      <p className="ev-note">
+        By treatment type: {Object.entries(r.by_group).filter(([, v]) => v.auc != null).map(([g, v]) =>
+          `${g} ${v.auc.toFixed(2)} (${v.queries} reviews${v.queries < 30 ? ', too few to judge' : ''})`).join(' · ')}.
+        In {r.held_out_from_year}–2026, {pct(r.outcome.base_rate_overruled)} of reviews overruled the plan, more than in earlier years.
+        The case description is cut before the reviewer's reasoning but may still hint at the outcome, so this AUC may be somewhat optimistic.
+        The panel on the review screen shows these cases as context for the reviewer, not as a prediction.
+      </p>
+    </Card>
   );
 }
 

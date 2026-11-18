@@ -42,6 +42,7 @@ MedBridge is an LLM agent for clinic staff. It scans a payer's policy, analyzes 
 | **Open patient data** | `analyze_medical_records` looks the patient up in the MIMIC-IV demo (SQLite) and reports diagnoses, procedures and analgesic/NSAID medications on record, with its limits. Synthea synthetic patients (optional, `python -m synthea_loader`) add the outpatient back-pain history MIMIC lacks: first back-pain diagnosis, back-pain visits, and weeks of conservative therapy from prescription and physical-therapy dates. |
 | **Upload a patient record** | Drop a FHIR R4 patient bundle (or pick one of three sample patients) on the request form. `fhir_import.py` turns it into the same record the Synthea loader builds, keeps it in server memory for two hours (never in the database), and fills the patient fields and diagnosis code. FHIR prescriptions carry no stop date, so a completed one counts as a single day rather than an invented duration. Checked against Synthea's own FHIR export: on the 89 back-pain patients whose histories agree between the CSV and FHIR runs, diagnoses, visits, therapy sessions, prescription dates and imaging match, and weeks of therapy are never higher than from the CSV. Tests: `backend/tests/test_fhir_import.py`. |
 | **Therapy timeline on the review screen** | For outpatient records, the review screen draws back-pain visits, therapy sessions, prescriptions and imaging on a timeline, with the duration the cited policy passage asks for (e.g. Aetna's "4 weeks of conservative therapy", read from the retrieved text, not hard-coded) and a checklist item comparing the two. |
+| **Similar real reviews** | The review screen shows the real California independent medical reviews closest to the request (same treatment type), how many overruled the plan's denial, the overall rate for that treatment type, and each reviewer's deciding sentence with the full summary. 42,710 decisions since 2001 from the [DMHC IMR dataset](https://data.chhs.ca.gov/dataset/independent-medical-review-imr-determinations-trend) (CC BY), searched with the same embedding model as the policy index. Past decisions, not a prediction. Build once with `python -m eval.imr_eval --download` then `python -m imr_cases --build` (about 15 minutes). Tests: `backend/tests/test_imr_cases.py`. |
 | **Evaluation tab** | The app's Evaluation tab charts the results below: chatbot with and without retrieval, document vs. passage retrieval, the chunk-size trade-off and the agent's tool sequence, with the source file and date of every number. It reads `backend/eval/dashboard.json`; after re-running an evaluation, rebuild it with `python -m eval.summary` (the raw results in `eval/results/` are not committed). |
 | **Tool order enforced in code** | `SequenceGuard` in `agent_runner.py` refuses a tool called before its prerequisites (the model gets an error naming the step to call instead), refuses a second `submit_authorization`, allows `draft_appeal` only after a denial, and nudges the model up to twice if it stops before all steps have run. Each refusal, nudge or unfinished run is recorded in the request's audit trail and shown live on the progress screen, next to the enforced order. Tests: `backend/tests/test_sequence_guard.py`. |
 | **History and audit trail** | Requests, steps and who-did-what are stored in SQLite (`backend/medbridge.db`). |
@@ -168,6 +169,7 @@ pip install pymupdf                  # only needed to rebuild the corpus
 python -m rag.build_corpus           # required: downloads the public policy documents (they are not committed)
 python -m rag.store                  # build the vector index
 python -m mimic_loader               # download + load the open MIMIC-IV demo patients (demo form uses patient 10021312)
+python -m eval.imr_eval --download && python -m imr_cases --build   # optional: similar real reviews (~15 min)
 python -m synthea_loader             # optional: load Synthea synthetic patients (generate the CSVs first; see the top of synthea_loader.py)
 python -m uvicorn main:app --port 8000   # `python -m` makes sure the venv's packages are used
 
@@ -185,7 +187,7 @@ The Docker files are from the hackathon version and have not been updated.
 
 ```bash
 cd backend
-python -m pytest tests                                   # 46 unit tests: FHIR mock, FHIR upload, evaluation summary, sign-in, roles, accounts, tool order (no LLM calls)
+python -m pytest tests                                   # 50 unit tests: FHIR mock, FHIR upload, similar cases, evaluation summary, sign-in, roles, accounts, tool order (no LLM calls)
 python -m eval.retrieval_eval                            # retrieval: Recall@k and MRR over 34 queries
 python -m eval.passage_eval                             # retrieval at passage level (does the chunk contain the answer)
 python -m eval.ablation_eval                             # chunk-size and overlap ablation (document and passage level)

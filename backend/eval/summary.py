@@ -48,7 +48,10 @@ def build() -> dict:
                            "doc_mrr": v["mrr"], "passage_mrr": passage["mrr@20"], "passage_r5": passage["recall@5"]})
 
     passage = _load("passage_eval.json", src)["payer_filter=True"]
-    agent = _load("agent_bedrock_5.json", src)
+    # the latest agent run with the step-order guard, if there is one; otherwise the earlier Bedrock run
+    guarded = (RESULTS / "agent_groq_guard.json").exists()
+    agent = _load("agent_groq_guard.json" if guarded else "agent_bedrock_5.json", src)
+    similar = _load("similar_cases_eval.json", src) if (RESULTS / "similar_cases_eval.json").exists() else None
 
     return {
         "generated_at": time.strftime("%Y-%m-%d"),
@@ -59,14 +62,46 @@ def build() -> dict:
                     "document": [passage["document"][f"recall@{k}"] for k in (1, 3, 4, 5, 10)],
                     "passage": [passage["passage"][f"recall@{k}"] for k in (1, 3, 4, 5, 10)]},
         "chunks": sorted(chunks, key=lambda c: (c["size"], -c["overlap"])),
-        "agent": {
-            "scenarios": [{"name": name, "runs": sum(n for _, n in r["sequences"]), "success_rate": r["success_rate"],
-                           "errors": r["errors"], "sequence": r["sequences"][0][0].split(" > ")}
-                          for name, r in agent.items() if "sequences" in r],
-            "appeal_cited": agent.get("appeal_citation_check", {}).get("citations", []),
-            "note": "Run before the step-order guard was added; the review step was auto-approved.",
-        },
+        "agent": _agent(agent, guarded),
+        "similar_cases": similar,
         "sources": src,
+    }
+
+
+def _agent(agent: dict, guarded: bool) -> dict:
+    """Runs the provider cut off with a rate-limit error (HTTP 429) say nothing about the agent: they are left
+    out of the rates and counted separately."""
+    detail = agent.get("runs_detail")
+    scenarios = []
+    for name, r in agent.items():
+        if not (isinstance(r, dict) and "sequences" in r):
+            continue
+        sc = {"name": name, "sequence": r["sequences"][0][0].split(" > "), "rate_limited": 0}
+        if detail:
+            runs = [d for d in detail if d["scenario"] == name]
+            ok = [d for d in runs if not (d["error"] and "429" in d["error"])]
+            sc["rate_limited"] = len(runs) - len(ok)
+            pts = list(dict.fromkeys(d["patient"] for d in runs))
+            expected = [d["steps"] for d in ok if d["ok_sequence"]]
+            if expected:
+                sc["sequence"] = expected[0]
+            sc.update(runs=len(ok), success_rate=(sum(d["ok_sequence"] for d in ok) / len(ok)) if ok else None,
+                      errors=sum(d["error"] is not None for d in ok), patient_found=sum(bool(d["patient_found"]) for d in ok),
+                      guard={"refused_calls": sum(d["refused"] for d in ok), "nudges": sum(d["nudges"] for d in ok),
+                             "runs_ending_incomplete": sum(bool(d["missing"]) for d in ok)},
+                      by_patient={p: {"runs": len(v), "ok": sum(d["ok_sequence"] for d in v),
+                                      "patient_found": sum(bool(d["patient_found"]) for d in v)}
+                                  for p in pts for v in [[d for d in ok if d["patient"] == p]]})
+        else:
+            sc.update(runs=sum(n for _, n in r["sequences"]), success_rate=r["success_rate"], errors=r["errors"])
+        scenarios.append(sc)
+    return {
+        "model": agent.get("meta", {}).get("model", "Claude Sonnet 4.6 on Amazon Bedrock"),
+        "patients": agent.get("meta", {}).get("patients", ["MIMIC demo patient"]),
+        "scenarios": scenarios,
+        "appeal_cited": agent.get("appeal_citation_check", {}).get("citations", []),
+        "note": ("With the step-order guard; the review step was auto-approved." if guarded
+                 else "Run before the step-order guard was added; the review step was auto-approved."),
     }
 
 

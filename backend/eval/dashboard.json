@@ -170,25 +170,58 @@
   }
  ],
  "agent": {
+  "model": "openai/gpt-oss-120b",
+  "patients": [
+   "MIMIC demo patient",
+   "Upload: PT 8 weeks",
+   "Upload: no therapy",
+   "Upload: opioid history"
+  ],
   "scenarios": [
    {
     "name": "Standard Approval",
-    "runs": 5,
-    "success_rate": 1.0,
-    "errors": 0,
     "sequence": [
      "Scanning Insurance Policy",
      "Analyzing Medical Records",
      "Completing Authorization Form",
      "Submitting to Payer Portal",
      "Tracking Authorization"
-    ]
+    ],
+    "rate_limited": 0,
+    "runs": 12,
+    "success_rate": 1.0,
+    "errors": 0,
+    "patient_found": 12,
+    "guard": {
+     "refused_calls": 1,
+     "nudges": 0,
+     "runs_ending_incomplete": 0
+    },
+    "by_patient": {
+     "MIMIC demo patient": {
+      "runs": 3,
+      "ok": 3,
+      "patient_found": 3
+     },
+     "Upload: PT 8 weeks": {
+      "runs": 3,
+      "ok": 3,
+      "patient_found": 3
+     },
+     "Upload: no therapy": {
+      "runs": 3,
+      "ok": 3,
+      "patient_found": 3
+     },
+     "Upload: opioid history": {
+      "runs": 3,
+      "ok": 3,
+      "patient_found": 3
+     }
+    }
    },
    {
     "name": "Denial + Auto-Appeal",
-    "runs": 5,
-    "success_rate": 1.0,
-    "errors": 0,
     "sequence": [
      "Scanning Insurance Policy",
      "Analyzing Medical Records",
@@ -196,13 +229,108 @@
      "Submitting to Payer Portal",
      "Tracking Authorization",
      "Drafting Appeal Letter"
-    ]
+    ],
+    "rate_limited": 10,
+    "runs": 2,
+    "success_rate": 1.0,
+    "errors": 0,
+    "patient_found": 2,
+    "guard": {
+     "refused_calls": 0,
+     "nudges": 0,
+     "runs_ending_incomplete": 0
+    },
+    "by_patient": {
+     "MIMIC demo patient": {
+      "runs": 2,
+      "ok": 2,
+      "patient_found": 2
+     },
+     "Upload: PT 8 weeks": {
+      "runs": 0,
+      "ok": 0,
+      "patient_found": 0
+     },
+     "Upload: no therapy": {
+      "runs": 0,
+      "ok": 0,
+      "patient_found": 0
+     },
+     "Upload: opioid history": {
+      "runs": 0,
+      "ok": 0,
+      "patient_found": 0
+     }
+    }
    }
   ],
   "appeal_cited": [
    "Aetna CPB 0236 - MRI and CT of the Spine"
   ],
-  "note": "Run before the step-order guard was added; the review step was auto-approved."
+  "note": "With the step-order guard; the review step was auto-approved."
+ },
+ "similar_cases": {
+  "queries": 600,
+  "held_out_from_year": 2025,
+  "neighbors": 25,
+  "seed": 7,
+  "relevance_top5": {
+   "same_treatment": 0.635,
+   "same_diagnosis": 0.424,
+   "random_same_treatment": 0.151,
+   "random_same_diagnosis": 0.04
+  },
+  "outcome": {
+   "auc": 0.728,
+   "base_rate_overruled": 0.758,
+   "bands": [
+    {
+     "neighbors_overruled": "0\u201340%",
+     "cases": 125,
+     "actually_overruled": 0.528
+    },
+    {
+     "neighbors_overruled": "40\u201360%",
+     "cases": 133,
+     "actually_overruled": 0.692
+    },
+    {
+     "neighbors_overruled": "60\u2013100%",
+     "cases": 342,
+     "actually_overruled": 0.868
+    }
+   ]
+  },
+  "by_group": {
+   "Medication": {
+    "queries": 418,
+    "auc": 0.676
+   },
+   "Surgery": {
+    "queries": 117,
+    "auc": 0.691
+   },
+   "MRI": {
+    "queries": 25,
+    "auc": 0.521
+   },
+   "Lab Tests": {
+    "queries": 19,
+    "auc": 0.83
+   },
+   "Physical Therapy": {
+    "queries": 9,
+    "auc": 0.425
+   },
+   "CT Scan": {
+    "queries": 7,
+    "auc": 0.95
+   },
+   "Specialist Referral": {
+    "queries": 5,
+    "auc": 1.0
+   }
+  }
  },
  "sources": [
   {
@@ -242,8 +370,12 @@
    "date": "2026-11-17"
   },
   {
-   "file": "eval/results/agent_bedrock_5.json",
-   "date": "2026-10-28"
+   "file": "eval/results/agent_groq_guard.json",
+   "date": "2026-11-17"
+  },
+  {
+   "file": "eval/results/similar_cases_eval.json",
+   "date": "2026-11-17"
   }
  ]
 }
