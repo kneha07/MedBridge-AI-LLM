@@ -1,8 +1,13 @@
-FROM node:20-alpine
+# frontend/Dockerfile — multi-stage: Node builds the Vite app, nginx serves it.
+FROM node:20-alpine AS build
 WORKDIR /app
-COPY package.json package-lock.json ./
+COPY package*.json ./
 RUN npm ci
 COPY . .
-EXPOSE 5173
-# The browser calls the backend on the host's published port 8000 (see src/api.js).
-CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"]
+ARG VITE_API_URL
+ENV VITE_API_URL=$VITE_API_URL
+RUN npm run build
+FROM nginx:alpine
+COPY --from=build /app/dist /usr/share/nginx/html
+EXPOSE 80
+CMD ["nginx", "-g", "daemon off;"]

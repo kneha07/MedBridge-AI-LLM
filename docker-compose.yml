@@ -1,19 +1,22 @@
-# Development setup: backend on http://localhost:8000, frontend on http://localhost:5173.
-# Reads provider keys and settings from .env in the project root (see .env.example).
-# Before the first run, build the policy corpus and index inside the backend container:
-#   docker compose run --rm backend sh -c "pip install pymupdf && python -m rag.build_corpus && python -m rag.store && python -m mimic_loader"
 services:
   backend:
     build: ./backend
     ports:
       - "8000:8000"
-    env_file:
-      - .env
+    environment:
+      - AI_PROVIDER=bedrock
+      - AWS_REGION=us-east-1
+      - BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-4-6
+      - FRONTEND_ORIGIN=${FRONTEND_ORIGIN}
+      - MEDBRIDGE_SECRET=${MEDBRIDGE_SECRET}
+      - MEDBRIDGE_USERS=${MEDBRIDGE_USERS:-}
     volumes:
-      - ./backend:/app
+      - ./backend/medbridge.db:/app/medbridge.db
+      - ./backend/rag/.chroma:/app/rag/.chroma
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        - VITE_API_URL=${VITE_API_URL}
     ports:
-      - "5173:5173"
-    depends_on:
-      - backend
+      - "80:80"

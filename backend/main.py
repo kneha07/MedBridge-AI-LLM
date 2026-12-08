@@ -1,4 +1,5 @@
 import asyncio
+import os
 import uuid
 from datetime import datetime
 from typing import Dict
@@ -24,12 +25,20 @@ from pydantic import BaseModel
 
 app = FastAPI(title="MedBridge Platform API", version="2.0.0")
 
+# Deployment fix: keep the localhost origins for local dev, and allow
+# exactly one deployed frontend origin from the environment. No "*"
+# in production — a wildcard would let any site call the API.
+# Set FRONTEND_ORIGIN=https://<amplify-domain> on the backend host.
+_LOCAL_ORIGINS = ["http://localhost:5173", "http://127.0.0.1:5173",
+                  "http://localhost:5174", "http://localhost:5175",
+                  "http://localhost:5176", "http://localhost:5177",
+                  "http://localhost:5200", "http://127.0.0.1:5200"]
+_FRONTEND_ORIGIN = os.environ.get("FRONTEND_ORIGIN", "").strip()
+allow_origins = _LOCAL_ORIGINS + ([_FRONTEND_ORIGIN] if _FRONTEND_ORIGIN else [])
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173",
-                   "http://localhost:5174", "http://localhost:5175",
-                   "http://localhost:5176", "http://localhost:5177",
-                   "http://localhost:5200", "http://127.0.0.1:5200"],
+    allow_origins=allow_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
