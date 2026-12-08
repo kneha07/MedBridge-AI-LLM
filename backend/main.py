@@ -61,7 +61,8 @@ def log(wf: WorkflowStatusResponse, actor: str, action: str, note: str = ""):
     db.save(wf)
 
 
-async def process_workflow(workflow_id: str, request: WorkflowRequest):
+async def process_workflow(workflow_id: str, request: WorkflowRequest, runner=None):
+    """runner: run_agent, or a replay of a recorded run (demo/replay.py) with the same signature."""
     store[workflow_id].status = WorkflowStatus.processing
     log(store[workflow_id], "agent", "started")
 
@@ -116,8 +117,8 @@ async def process_workflow(workflow_id: str, request: WorkflowRequest):
         log(wf, "guard", f'guard_{event["kind"]}', note)
 
     try:
-        result = await run_agent(request.vertical_id, request.ai_provider, request.form_data, step_callback, gate,
-                                 on_guard=on_guard)
+        result = await (runner or run_agent)(request.vertical_id, request.ai_provider, request.form_data,
+                                             step_callback, gate, on_guard=on_guard)
         wf = store[workflow_id]
         rejected = workflow_id in approvals and not approvals[workflow_id]["approved"]
         if rejected:
@@ -300,6 +301,31 @@ async def submit_workflow(request: WorkflowRequest, background_tasks: Background
         status=WorkflowStatus.pending,
         message="Workflow started."
     )
+
+
+class ReplayRequest(BaseModel):
+    scenario: str = "denial"  # "approval" or "denial"
+
+
+@app.post("/api/workflow/replay", response_model=SubmitResponse)
+async def replay_workflow(body: ReplayRequest, background_tasks: BackgroundTasks,
+                          user: auth.User | None = Depends(auth.current_user)):
+    """Replay a recorded real run (no LLM call), stopping for a live approval. Labelled as a replay everywhere."""
+    from demo import replay
+    try:
+        rec = replay.load(body.scenario)
+    except KeyError:
+        raise HTTPException(404, "Unknown replay; use approval or denial")
+    workflow_id, now = str(uuid.uuid4()), datetime.utcnow().isoformat()
+    form = {**rec["form_data"], "_replay": {"recorded_at": rec["recorded_at"], "model": rec["model"], "scenario": rec["scenario"]}}
+    store[workflow_id] = WorkflowStatusResponse(workflow_id=workflow_id, vertical_id="healthcare", ai_provider=rec["provider"],
+                                                status=WorkflowStatus.pending, created_at=now, updated_at=now, steps=[],
+                                                result=None, form_data=form)
+    store[workflow_id].submitted_by = "replay"  # not the viewer, so a signed-in reviewer can approve it
+    log(store[workflow_id], user.label if user else "staff", "created", f"replay of a real run recorded {rec['recorded_at']}")
+    request = WorkflowRequest(vertical_id="healthcare", ai_provider=rec["provider"], form_data=form)
+    background_tasks.add_task(process_workflow, workflow_id, request, replay.runner(rec))
+    return SubmitResponse(workflow_id=workflow_id, status=WorkflowStatus.pending, message="Replay started.")
 
 
 @app.post("/api/workflow/{workflow_id}/approve")

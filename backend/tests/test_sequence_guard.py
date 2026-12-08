@@ -66,6 +66,11 @@ class FakeGroq:
     def _create(self, **kw):
         self.requests.append([dict(m) if isinstance(m, dict) else m for m in kw["messages"]])
         turn = self.script.pop(0) if self.script else None
+        if turn == "REJECT":  # what Groq returns when the model's tool-call arguments are not valid JSON
+            raise RuntimeError("Error code: 400 - {'error': {'code': 'tool_use_failed'}}")
+        if turn == "BADJSON":  # a tool call that arrives with unreadable arguments
+            bad = SimpleNamespace(id="bad", function=SimpleNamespace(name=ORDER[0], arguments='{"auth_request": {'))
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="", tool_calls=[bad]))])
         calls = [_call(n, i) for i, n in enumerate(turn or [])] or None
         return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content="done", tool_calls=calls))])
 
@@ -176,3 +181,16 @@ def test_server_records_guard_events_with_display_names(monkeypatch):
         assert wf.audit[-1]["action"] == "incomplete"
     finally:
         main.store.pop(wid, None)
+
+
+def test_rejected_tool_call_is_retried_instead_of_failing_the_run(run_scripted):
+    executed, _, fake = run_scripted(["REJECT", ORDER, None])
+    assert executed == ORDER
+    assert len(fake.requests) == 3  # the rejected request was sent again
+
+
+def test_unreadable_tool_arguments_go_back_to_the_model(run_scripted):
+    executed, _, fake = run_scripted(["BADJSON", ORDER, None])
+    assert executed == ORDER  # nothing ran on the bad call, and the run still finished
+    sent = fake.requests[1][-1]
+    assert sent["role"] == "tool" and "not valid JSON" in sent["content"]

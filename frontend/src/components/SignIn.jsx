@@ -166,7 +166,6 @@ export default function SignIn({ onSignedIn, expired, demoAccounts = [], minPass
               </div>
             </>
           )}
-          <p className="auth-foot">No real patient data. Prototype only.</p>
         </div>
       </main>
     </div>

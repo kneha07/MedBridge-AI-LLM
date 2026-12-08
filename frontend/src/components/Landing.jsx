@@ -68,7 +68,7 @@ function AgentDemo() {
   );
 }
 
-export default function Landing({ onStart, onChat }) {
+export default function Landing({ onStart, onChat, onReplay }) {
   return (
     <>
     <div className="lp-hero">
@@ -83,6 +83,7 @@ export default function Landing({ onStart, onChat }) {
           <div className="fade-up-3" style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             <button className="lp-primary" onClick={onStart}>Start a request <Icon name="arrow-right" size={18} /></button>
             <button className="lp-secondary" onClick={onChat}>Ask a coverage question</button>
+            {onReplay && <button className="lp-secondary" onClick={() => onReplay('denial')} title="A recorded real run, about 30 seconds, with a live approval step">▶ Watch a real run</button>}
           </div>
           <div className="lp-steps fade-up-4">
             {[['1', 'Enter the request'], ['2', "We check the insurer's policy"], ['3', 'You review and approve']].map(([n, t]) => (
@@ -132,9 +133,6 @@ export default function Landing({ onStart, onChat }) {
           <button className="lp-secondary" onClick={onChat}>Ask a coverage question</button>
         </div>
       </div>
-      <p style={{ textAlign: 'center', color: '#71717a', fontSize: 13.5, margin: '24px 0 0' }}>
-        Research prototype. Do not use with real patient data.
-      </p>
     </section>
     </>
   );

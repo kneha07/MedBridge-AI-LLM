@@ -170,7 +170,7 @@ const HEAD = {
   needs_info: ['alert', 'Stopped before finishing', null, '#991b1b'],
 };
 
-export default function ProgressView({ workflowData, onDecide, onStartNew, user }) {
+export default function ProgressView({ workflowData, onDecide, onStartNew, user, demoAccounts, onSwitchUser }) {
   const status = workflowData?.status || 'pending';
   const steps = workflowData?.steps || [];
   const byName = Object.fromEntries(steps.map(s => [s.tool_name, s]));
@@ -205,12 +205,19 @@ export default function ProgressView({ workflowData, onDecide, onStartNew, user 
         </div>
       </div>
 
+      {workflowData?.form_data?._replay && (
+        <div className="pv-replay" role="note">
+          <Icon name="clock" size={16} />
+          <span><strong>Replay of a real run</strong> recorded {workflowData.form_data._replay.recorded_at} ({workflowData.form_data._replay.model}, {workflowData.form_data._replay.scenario.toLowerCase()}). No AI call is made now; the approval step is live.</span>
+        </div>
+      )}
+
       <div className="pv-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} aria-label={barLabel}>
         <div className="pv-bar-label"><span>{barLabel}</span><span>{pct}%</span></div>
         <div className={`pv-bar ${tone}`}><i style={{ width: `${pct}%` }} /></div>
       </div>
 
-      {status === 'awaiting_approval' && <ApprovalCard workflow={workflowData} onDecide={onDecide} user={user} />}
+      {status === 'awaiting_approval' && <ApprovalCard workflow={workflowData} onDecide={onDecide} user={user} demoAccounts={demoAccounts} onSwitchUser={onSwitchUser} />}
 
       {status === 'submitted' && (
         <section aria-label="Submission summary" className={`pv-confirm${denied ? ' denied' : ''}`}>

@@ -143,7 +143,7 @@ export default function DemoHeader({ onReset, onHome, vertical, user, onSignOut,
               e.currentTarget.style.borderColor = 'rgba(255,255,255,0.13)';
             }}
           >
-            <Icon name="arrow-left" size={15} /> New request
+            <Icon name="arrow-left" size={15} /> <span className="hdr-reset-label">New request</span>
           </button>
         )}
       </div>

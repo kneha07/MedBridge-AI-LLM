@@ -1,0 +1,430 @@
+{
+ "recorded_at": "2026-11-18",
+ "provider": "groq",
+ "model": "openai/gpt-oss-120b",
+ "scenario": "Denial + Auto-Appeal",
+ "form_data": {
+  "patient_name": "Yong Goldner",
+  "patient_dob": "2007-11-29",
+  "patient_id": "upload-90de8cbef986",
+  "insurance_provider": "Aetna",
+  "insurance_id": "DEMO-000000",
+  "treatment_type": "MRI",
+  "diagnosis_code": "M54.50",
+  "treatment_description": "Lumbar spine MRI for chronic low back pain persisting after eight weeks of physical therapy and NSAIDs.",
+  "requesting_physician": "Dr. Sarah Chen",
+  "physician_npi": "1234567890",
+  "demo_scenario": "Denial + Auto-Appeal"
+ },
+ "steps": [
+  {
+   "t": 0.75,
+   "tool_name": "Scanning Insurance Policy",
+   "status": "running",
+   "message": "Connecting to payer database \u2014 retrieving coverage criteria",
+   "timestamp": "2026-11-18T20:37:46.971306",
+   "data": null
+  },
+  {
+   "t": 16.1,
+   "tool_name": "Scanning Insurance Policy",
+   "status": "done",
+   "message": "Policy scanned \u2014 requirements and clinical criteria ready",
+   "timestamp": "2026-11-18T20:38:02.324452",
+   "data": {
+    "policy_sources": "Aetna CPB 0093 - Open, Low Field Strength and Positional MRI Units; Aetna CPB 0236 - MRI and CT of the Spine",
+    "policy_documents_found": 3,
+    "note": "Cite only the passages above.",
+    "payer_portal": "Aetna provider portal (simulated)",
+    "submission_method": "EDI 278 (simulated)",
+    "policy_passages": [
+     {
+      "source": "Aetna CPB 0093 - Open, Low Field Strength and Positional MRI Units",
+      "url": "https://www.aetna.com/cpb/medical/data/1_99/0093.html",
+      "passage": "Scope of Policy This Clinical Policy Bulletin addresses open air, low field strength, and positional magnetic resonance imaging (MRI) units. Medical Necessity Aetna considers magnetic resonance imaging (MRI) medically necessary for appropriate indications without regard to the field strength or configuration of the MRI unit. Aetna considers intermediate and low field strength MRI units to be an acceptable alternative to standard full strength MRI units. Aetna considers \"open\" MRI units of any configuration, including MRI units that allow imaging when standing (Stand-Up MRI) or when sitting, to be an acceptable alternative to standard \"closed\" MRI units. Experimental, Investigational, or Unproven Aetna considers repeat MRI scans in different positions (such as flexion, extension, rotation and lateral bending) and when done with and without weight-bearing to be experimental, investigational, or unproven for all indications (including evaluation of Ehlers-Danlos syndrome, suspected craniovertebral or cervical spine abnormalities) because of insufficient evidence of this approach. Related Policies CPB 0094 - Magnetic Resonance Angiography (MRA) and"
+     },
+     {
+      "source": "Aetna CPB 0236 - MRI and CT of the Spine",
+      "url": "https://www.aetna.com/cpb/medical/data/200_299/0236.html",
+      "passage": "responded to 4 weeks of conservative therapyFootnote1*; or Suspected infectious process (e.g., osteomyelitis epidural abscess of the spine or soft tissue); or Suspected spinal cord injury secondary to trauma; or Suspected spinal fracture and/or dislocation secondary to trauma (if plain films are not conclusive); or Suspected transverse myelitis. Footnote1* Conservative therapy = moderate activity, analgesics, non-steroidal anti-inflammatory drugs, muscle relaxants. Experimental, Investigational, or Unproven Aetna considers BoneMRI (MRI-based synthetic CT) experimental, investigational, or unproven for pre-operative assessments and surgical planning of the spine and the pelvis; and for diagnosing or monitoring of tumors (primary or metastatic). Aetna considers MRI and CT of the spine experimental, investigational, or unproven for all other indications because their clinical value for indications other than the ones listed above has not been established. Clinical guidelines, including those from the Agency for Healthcare Policy and Research, have consistently recommended against routine imaging studies for acute low back pain. Aetna considers the use of MRI for further"
+     },
+     {
+      "source": "Aetna CPB 0236 - MRI and CT of the Spine",
+      "url": "https://www.aetna.com/cpb/medical/data/200_299/0236.html",
+      "passage": "including those from the Agency for Healthcare Policy and Research, have consistently recommended against routine imaging studies for acute low back pain. Aetna considers the use of MRI for further evaluation of unstable injury in neurologically intact individuals with blunt trauma after a negative cervical spine CT result not medically necessary. Aetna considers dynamic-kinetic MRI experimental, investigational, or unproven for evaluation of the cervical spine because its effectiveness has not been established. Aetna considers the use of routine MRI after a normal CT of the cervical spine in obtunded or comatose individuals experimental, investigational, or unproven because the clinical value of this approach has not been established. Aetna considers dual-energy CT experimental, investigational, or unrpoven for the evaluation of bone marrow edema and fracture lines in acute vertebral fractures because the clinical value of this approach has not been established. Related Policies CPB 0093 - Open Air, Low Field Strength, and Positional Magnetic Resonance Imaging (MRI) CPB 0105 - Magnetic"
+     }
+    ]
+   }
+  },
+  {
+   "t": 16.59,
+   "tool_name": "Analyzing Medical Records",
+   "status": "running",
+   "message": "Looking up the patient's record",
+   "timestamp": "2026-11-18T20:38:02.815756",
+   "data": null
+  },
+  {
+   "t": 17.3,
+   "tool_name": "Analyzing Medical Records",
+   "status": "done",
+   "message": "Patient record looked up",
+   "timestamp": "2026-11-18T20:38:03.518332",
+   "data": {
+    "patient_found": true,
+    "source": "Uploaded FHIR R4 bundle (synthetic data only)",
+    "age": 18,
+    "gender": "M",
+    "requested_diagnosis_on_record": true,
+    "timeline": {
+     "as_of": "2026-11-18",
+     "first_back_pain_diagnosis_date": "2026-01-03",
+     "visits": [
+      "2026-01-03",
+      "2026-01-06",
+      "2026-01-09",
+      "2026-01-12",
+      "2026-01-29",
+      "2026-02-01",
+      "2026-02-04",
+      "2026-02-19",
+      "2026-02-22",
+      "2026-02-25",
+      "2026-02-28"
+     ],
+     "medications": [
+      {
+       "name": "Ibuprofen 400 MG Oral Tablet [Ibu]",
+       "start": "2026-01-03",
+       "end": "2026-01-03",
+       "opioid": false,
+       "stop_date_unknown": true
+      },
+      {
+       "name": "Ibuprofen 400 MG Oral Tablet [Ibu]",
+       "start": "2026-01-22",
+       "end": null,
+       "opioid": false
+      }
+     ],
+     "therapy": [
+      {
+       "type": "physical therapy",
+       "sessions": 10,
+       "start": "2026-01-06",
+       "end": "2026-02-28",
+       "session_dates": [
+        "2026-01-06",
+        "2026-01-09",
+        "2026-01-12",
+        "2026-01-29",
+        "2026-02-01",
+        "2026-02-04",
+        "2026-02-19",
+        "2026-02-22",
+        "2026-02-25",
+        "2026-02-28"
+       ]
+      }
+     ],
+     "imaging": []
+    }
+   }
+  },
+  {
+   "t": 19.05,
+   "tool_name": "Completing Authorization Form",
+   "status": "running",
+   "message": "Auto-filling all required fields based on policy and clinical data",
+   "timestamp": "2026-11-18T20:38:05.274809",
+   "data": null
+  },
+  {
+   "t": 19.75,
+   "tool_name": "Completing Authorization Form",
+   "status": "done",
+   "message": "Form completed \u2014 ready for reviewer",
+   "timestamp": "2026-11-18T20:38:05.976500",
+   "data": {
+    "form_id": "FORM-A51259AE",
+    "completeness_score": 1.0,
+    "required_fields": 10
+   }
+  },
+  {
+   "t": 20.19,
+   "approval_point": true
+  },
+  {
+   "t": 20.19,
+   "tool_name": "Submitting to Payer Portal",
+   "status": "running",
+   "message": "Transmitting to insurance portal via secure EDI connection",
+   "timestamp": "2026-11-18T20:38:06.413520",
+   "data": null
+  },
+  {
+   "t": 20.89,
+   "tool_name": "Submitting to Payer Portal",
+   "status": "done",
+   "message": "Authorization submitted \u2014 confirmation number assigned",
+   "timestamp": "2026-11-18T20:38:07.115789",
+   "data": {
+    "submission_id": "SUB-EB106CF5FA",
+    "expected_response_by": "2026-11-23",
+    "confirmation_number": "AET-2026-PRI-183079",
+    "portal": "Aetna provider portal (simulated)",
+    "transmission": "FHIR-shaped Claim bundle (simulated, not sent)",
+    "fhir_bundle": {
+     "resourceType": "Bundle",
+     "id": "51dbc327ecc2",
+     "type": "collection",
+     "timestamp": "2026-11-18T20:38:07+00:00",
+     "meta": {
+      "tag": [
+       {
+        "system": "urn:medbridge",
+        "code": "simulated",
+        "display": "Simulated, FHIR-shaped, not validated"
+       }
+      ]
+     },
+     "entry": [
+      {
+       "fullUrl": "urn:uuid:e6f38e7f8dff",
+       "resource": {
+        "resourceType": "Claim",
+        "id": "e6f38e7f8dff",
+        "status": "active",
+        "type": {
+         "coding": [
+          {
+           "system": "http://terminology.hl7.org/CodeSystem/claim-type",
+           "code": "professional"
+          }
+         ]
+        },
+        "use": "preauthorization",
+        "created": "2026-11-18T20:38:07+00:00",
+        "patient": {
+         "reference": "Patient/0da404ef8559"
+        },
+        "provider": {
+         "reference": "Practitioner/88f6bfeef995"
+        },
+        "insurer": {
+         "reference": "Organization/2885294d28eb"
+        },
+        "priority": {
+         "coding": [
+          {
+           "system": "http://terminology.hl7.org/CodeSystem/processpriority",
+           "code": "normal"
+          }
+         ]
+        },
+        "insurance": [
+         {
+          "sequence": 1,
+          "focal": true,
+          "coverage": {
+           "reference": "Coverage/b395fbb86be2"
+          }
+         }
+        ],
+        "diagnosis": [
+         {
+          "sequence": 1,
+          "diagnosisCodeableConcept": {
+           "coding": [
+            {
+             "system": "http://hl7.org/fhir/sid/icd-10-cm",
+             "code": "M54.50"
+            }
+           ]
+          }
+         }
+        ],
+        "supportingInfo": [
+         {
+          "sequence": 1,
+          "category": {
+           "text": "clinical-justification"
+          },
+          "valueString": "Lumbar spine MRI for chronic low back pain persisting after eight weeks of physical therapy and NSAIDs."
+         }
+        ],
+        "item": [
+         {
+          "sequence": 1,
+          "productOrService": {
+           "coding": [
+            {
+             "system": "http://www.ama-assn.org/go/cpt",
+             "code": "72148",
+             "display": "MRI lumbar spine without contrast"
+            }
+           ],
+           "text": "MRI"
+          }
+         }
+        ]
+       }
+      },
+      {
+       "fullUrl": "urn:uuid:0da404ef8559",
+       "resource": {
+        "resourceType": "Patient",
+        "id": "0da404ef8559",
+        "identifier": [
+         {
+          "system": "urn:medbridge:demo-patient-id",
+          "value": "upload-90de8cbef986"
+         }
+        ],
+        "name": [
+         {
+          "text": "Yong Goldner"
+         }
+        ],
+        "birthDate": "2007-11-29"
+       }
+      },
+      {
+       "fullUrl": "urn:uuid:88f6bfeef995",
+       "resource": {
+        "resourceType": "Practitioner",
+        "id": "88f6bfeef995",
+        "identifier": [
+         {
+          "system": "http://hl7.org/fhir/sid/us-npi",
+          "value": "1234567890"
+         }
+        ],
+        "name": [
+         {
+          "text": "Dr. Sarah Chen"
+         }
+        ]
+       }
+      },
+      {
+       "fullUrl": "urn:uuid:2885294d28eb",
+       "resource": {
+        "resourceType": "Organization",
+        "id": "2885294d28eb",
+        "name": "Aetna"
+       }
+      },
+      {
+       "fullUrl": "urn:uuid:b395fbb86be2",
+       "resource": {
+        "resourceType": "Coverage",
+        "id": "b395fbb86be2",
+        "status": "active",
+        "subscriberId": "DEMO-000000",
+        "beneficiary": {
+         "reference": "Patient/0da404ef8559"
+        },
+        "payor": [
+         {
+          "reference": "Organization/2885294d28eb"
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "t": 37.58,
+   "tool_name": "Tracking Authorization",
+   "status": "running",
+   "message": "Checking initial decision and setting up real-time monitoring",
+   "timestamp": "2026-11-18T20:38:23.798571",
+   "data": null
+  },
+  {
+   "t": 38.28,
+   "tool_name": "Tracking Authorization",
+   "status": "done",
+   "message": "Status received \u2014 tracking active",
+   "timestamp": "2026-11-18T20:38:24.500605",
+   "data": {
+    "current_status": "DENIED",
+    "denial_reason": "Not medically necessary \u2014 insufficient documentation of conservative treatment failure",
+    "denial_code": "CO-50",
+    "appeal_deadline": "2026-12-18",
+    "appeal_rights": "You have 30 days to file a formal appeal with additional clinical evidence",
+    "fhir_claim_response": {
+     "resourceType": "ClaimResponse",
+     "id": "6f56d1ec698a",
+     "status": "active",
+     "type": {
+      "coding": [
+       {
+        "system": "http://terminology.hl7.org/CodeSystem/claim-type",
+        "code": "professional"
+       }
+      ]
+     },
+     "use": "preauthorization",
+     "created": "2026-11-18T20:38:24+00:00",
+     "patient": {
+      "reference": "Patient/0da404ef8559"
+     },
+     "insurer": {
+      "reference": "Organization/2885294d28eb"
+     },
+     "request": {
+      "reference": "Claim/e6f38e7f8dff"
+     },
+     "outcome": "error",
+     "disposition": "Denied: Not medically necessary \u2014 insufficient documentation of conservative treatment failure",
+     "error": [
+      {
+       "code": {
+        "coding": [
+         {
+          "code": "CO-50"
+         }
+        ],
+        "text": "Not medically necessary \u2014 insufficient documentation of conservative treatment failure"
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "t": 60.89,
+   "tool_name": "Drafting Appeal Letter",
+   "status": "running",
+   "message": "Detected denial \u2014 generating clinical appeal with supporting evidence",
+   "timestamp": "2026-11-18T20:38:47.110168",
+   "data": null
+  },
+  {
+   "t": 63.07,
+   "tool_name": "Drafting Appeal Letter",
+   "status": "done",
+   "message": "Appeal drafted \u2014 ready for physician co-signature",
+   "timestamp": "2026-11-18T20:38:49.290984",
+   "data": {
+    "appeal_id": "APPEAL-00A91FF0",
+    "status": "Draft Complete \u2014 Awaiting Physician Co-signature",
+    "appeal_letter_preview": "Re: Appeal of Denial \u2014 Yong Goldner \u2014 MRI\n\nDear Medical Director,\n\nWe are appealing the denial (CO-50) of MRI for Yong Goldner. Request: Lumbar spine MRI for chronic low back pain persisting after eight weeks of physical therapy and NSAIDs. Diagnoses on record: 278860009 Chronic low back pain (finding); 314529007 Medication review due (situation); 66383009 Gingivitis (disorder). Analgesic, NSAID or muscle-relaxant medications on record: Ibuprofen 400 MG Oral Tablet [Ibu]. Conservative therapy with recorded dates (from prescription and procedure dates): about 7.6 weeks between 2026-01-03 and 2026-02-28. 1 prescription(s) with no stop date are not counted. [Physician to complete before signing: symptom duration, conservative therapy tried and for how long, examination findings, prior imaging.]\n\nPolicy basis (Aetna CPB 0236 - MRI and CT of the Spine): ...responded to 4 weeks of conservative therapyFootnote1*; or Suspected infectious process (e.g., osteomyelitis epidural abscess of the spine or soft tissue); or Suspected spinal cord injury secondary to trauma; or Suspected spinal fracture and/or...",
+    "next_step": "Physician review and co-signature required before anything is sent to Aetna",
+    "appeal_deadline": "2026-12-18"
+   }
+  }
+ ],
+ "guard_events": [],
+ "stats": {
+  "refused_calls": 0,
+  "nudges": 0,
+  "missing_steps": []
+ },
+ "result": "**Summary**\n\nThe Aetna policy for spinal MRI was scanned and the relevant necessity criteria were extracted. Medical records for Yong\u202fGoldner (DOB\u202f2007\u201111\u201129) confirmed chronic low\u2011back pain (ICD\u201110\u202fM54.50) with about 7.6\u202fweeks of documented physical\u2011therapy and NSAID use. All required fields were populated and the prior\u2011authorization form (FORM\u2011A51259AE) was submitted via simulated EDI\u202f278.  \n\nWhen tracking the submission, Aetna returned a **DENIAL** (code\u202fCO\u201150) stating the request was \u201cNot medically necessary \u2013 insufficient documentation of conservative treatment failure.\u201d Per the demo scenario, an appeal was immediately drafted (APPEAL\u201100A91FF0) with the denial reason, supporting policy citations, and a checklist of additional evidence needed.  \n\nThe appeal draft is now awaiting Dr.\u202fSarah\u202fChen\u2019s co\u2011signature; once signed, it can be submitted before the 30\u2011day deadline (2026\u201112\u201118) to seek reversal of the denial."
+}

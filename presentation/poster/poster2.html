@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MedBridge Poster B</title>
+<style>
+  /* Version B: full-width pipeline hero, card panels. 36in x 24in = 2592pt x 1728pt. Every text size is >= 32pt. */
+  @page { size: 36in 24in; margin: 0; }
+  :root {
+    --crimson: #A5012C;   /* template top band */
+    --gold: #967F49;      /* template bottom band */
+    --ink: #111111;
+    --ink2: #333333;
+    --muted: #5c5c5c;
+    --tint: #f8e9ec;      /* crimson tint for heading tabs and tiles */
+    --panel: #f6f4f1;
+    --line: #d9d4cc;
+    --gray-bar: #8c8c8c;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #fff; }
+  body { width: 2592pt; height: 1728pt; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); font-size: 32pt; line-height: 1.2; overflow: hidden; }
+  .poster { width: 2592pt; height: 1728pt; display: flex; flex-direction: column; }
+
+  .top { background: var(--crimson); color: #fff; text-align: center; padding: 26pt 80pt 24pt; flex: none; }
+  .top h1 { margin: 0; font-size: 80pt; font-weight: 700; letter-spacing: -0.5pt; line-height: 1.05; }
+  .top .who { margin-top: 12pt; font-size: 44pt; display: flex; justify-content: center; gap: 120pt; }
+  .top .who b { font-weight: 700; }
+
+  .main { flex: 1; display: flex; flex-direction: column; gap: 18pt; padding: 20pt 64pt 18pt; min-height: 0; }
+  .tab { display: inline-block; white-space: nowrap; background: var(--tint); color: var(--ink); font-size: 50pt; font-weight: 800; padding: 4pt 22pt 6pt; border-radius: 10pt; letter-spacing: -0.5pt; line-height: 1.05; }
+
+  /* pipeline hero */
+  .pipe { flex: none; }
+  .pipe-head { display: flex; align-items: center; gap: 30pt; }
+  .pipe-head .note { font-size: 34pt; color: var(--ink2); }
+  .pipe-head .note b { color: var(--crimson); }
+  .track { position: relative; display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 18pt; }
+  .track::before { content: ''; position: absolute; left: 7%; right: 7%; top: 47pt; height: 8pt; background: var(--ink); border-radius: 4pt; z-index: 0; }
+  .st { position: relative; z-index: 1; text-align: center; padding: 0 10pt; }
+  .dot { width: 100pt; height: 100pt; margin: 0 auto 12pt; border-radius: 50%; background: #fff; border: 8pt solid var(--ink); display: flex; align-items: center; justify-content: center; font-size: 46pt; font-weight: 800; }
+  .st .t { font-size: 36pt; font-weight: 700; line-height: 1.1; }
+  .st .s { font-size: 32pt; color: var(--muted); line-height: 1.12; margin-top: 4pt; }
+  .st.person .dot { background: var(--crimson); border-color: var(--crimson); color: #fff; width: 112pt; height: 112pt; margin-top: -6pt; }
+  .st.person .t { color: var(--crimson); }
+  .st.cond .dot { border-style: dashed; }
+
+  .cols { flex: 1; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 48pt; min-height: 0; }
+  .card { background: var(--panel); border-radius: 22pt; padding: 18pt 26pt; display: flex; flex-direction: column; gap: 12pt; min-height: 0; }
+  h3 { margin: 0; font-size: 38pt; font-weight: 800; color: var(--crimson); line-height: 1.1; }
+  p { margin: 0; }
+  ul { margin: 0; padding-left: 38pt; }
+  li { margin: 0 0 4pt; }
+  li::marker { color: var(--crimson); }
+  .muted { color: var(--muted); }
+
+  .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12pt; }
+  .tile { background: #fff; border-radius: 14pt; padding: 10pt 16pt; border-top: 8pt solid var(--crimson); }
+  .tile .n { font-size: 56pt; font-weight: 800; color: var(--crimson); line-height: 1; letter-spacing: -1pt; }
+  .tile .l { font-size: 32pt; color: var(--ink2); line-height: 1.12; margin-top: 4pt; }
+  .q { background: #fff; border-left: 10pt solid var(--gold); border-radius: 0 14pt 14pt 0; padding: 10pt 18pt; font-size: 34pt; font-weight: 600; line-height: 1.18; }
+
+  figure { margin: 0; }
+  figure img { width: 100%; display: block; border-radius: 12pt; border: 2pt solid var(--line); background: #fff; }
+  figcaption { font-size: 32pt; color: var(--muted); margin-top: 6pt; line-height: 1.12; }
+
+  .chart { display: grid; gap: 10pt; }
+  .row { display: grid; grid-template-columns: 270pt 1fr; align-items: center; gap: 14pt; }
+  .row .lab { text-align: right; color: var(--ink2); line-height: 1.05; }
+  .bar-wrap { position: relative; height: 52pt; }
+  .bar { height: 52pt; border-radius: 0 8pt 8pt 0; background: var(--gray-bar); }
+  .bar.me { background: var(--crimson); }
+  .val { position: absolute; top: 0; height: 52pt; display: flex; align-items: center; padding-left: 12pt; font-weight: 800; font-size: 36pt; }
+
+  .kpi { display: grid; grid-template-columns: 210pt 1fr; gap: 16pt; align-items: center; }
+  .kpi .n { font-size: 54pt; font-weight: 800; color: var(--crimson); line-height: 1; letter-spacing: -1pt; }
+  .kpi .l { line-height: 1.12; }
+  .take { background: var(--crimson); color: #fff; border-radius: 16pt; padding: 12pt 20pt; font-size: 34pt; font-weight: 700; line-height: 1.18; }
+  .end { display: flex; align-items: center; gap: 18pt; margin-top: auto; }
+  .end img { width: 130pt; height: 130pt; background: #fff; padding: 6pt; border-radius: 8pt; }
+  .end .l { line-height: 1.12; }
+
+  .bottom { background: var(--gold); height: 150pt; flex: none; display: flex; align-items: center; gap: 48pt; padding: 0 64pt 0 40pt; color: #111; }
+  .nu { display: flex; align-items: center; gap: 22pt; flex: none; }
+  .nu .seal { height: 124pt; width: auto; display: block; }
+  .nu .word { height: 74pt; width: auto; display: block; }
+  .refs { margin-left: auto; font-size: 32pt; line-height: 1.12; max-width: 1750pt; }
+  .refs b { display: block; }
+</style>
+</head>
+<body>
+<div class="poster">
+  <header class="top">
+    <h1>MedBridge: An AI Agent for Prior Authorization and Appeals</h1>
+    <div class="who"><span><b>Author:</b> Neha Kumari</span><span><b>Faculty Advisor:</b> Prof. Guanzhou Ji</span></div>
+  </header>
+
+  <main class="main">
+    <section class="pipe" aria-label="How MedBridge works">
+      <div class="pipe-head">
+        <span class="tab">How MedBridge Works</span>
+        <span class="note">The AI agent (Claude on Bedrock or Groq) picks each step; <b>code enforces the order</b>.</span>
+      </div>
+      <div class="track">
+        <div class="st"><div class="dot">1</div><div class="t">Read the policy</div><div class="s">12 public insurer policies</div></div>
+        <div class="st"><div class="dot">2</div><div class="t">Check the record</div><div class="s">MIMIC-IV · Synthea · upload</div></div>
+        <div class="st"><div class="dot">3</div><div class="t">Fill the form</div><div class="s">codes and evidence</div></div>
+        <div class="st person"><div class="dot">✓</div><div class="t">A person approves</div><div class="s">submitter can't approve</div></div>
+        <div class="st"><div class="dot">4</div><div class="t">Submit</div><div class="s">to a simulated insurer</div></div>
+        <div class="st"><div class="dot">5</div><div class="t">Track the decision</div><div class="s">approved or denied</div></div>
+        <div class="st cond"><div class="dot">6</div><div class="t">Draft an appeal</div><div class="s">only if denied; quotes the policy</div></div>
+      </div>
+    </section>
+
+    <div class="cols">
+      <!-- background -->
+      <section class="card" style="justify-content:space-between">
+        <span class="tab" style="align-self:flex-start">Why It Matters</span>
+        <div class="tiles">
+          <div class="tile"><div class="n">4.1M</div><div class="l">Medicare Advantage denials, 2024</div></div>
+          <div class="tile"><div class="n">80.7%</div><div class="l">of appealed denials overturned</div></div>
+          <div class="tile"><div class="n">11.5%</div><div class="l">of denials ever appealed</div></div>
+          <div class="tile"><div class="n">12 hrs</div><div class="l">a week of staff time per doctor</div></div>
+        </div>
+        <p>Clinics must get insurer approval before many tests. The paperwork is slow, so most denials are never appealed, even though most appeals win.</p>
+        <div class="q">Can an AI agent prepare the request and the appeal from the insurer's own policy, while a person decides?</div>
+        <p><b style="color:var(--crimson)">Related work:</b> search grounds AI answers (Lewis 2020); agents act step by step (Yao 2023); prior-auth AI studies score only judgments or letters (Pandey 2024).</p>
+      </section>
+
+      <!-- method in practice -->
+      <section class="card">
+        <span class="tab" style="align-self:flex-start">What the Reviewer Sees</span>
+        <figure>
+          <img src="shot_timeline_crop.png" alt="Therapy timeline: 7.6 weeks of recorded therapy against the 4 weeks the cited policy requires.">
+          <figcaption>Fig 1: Therapy history vs. the 4-week rule</figcaption>
+        </figure>
+        <figure>
+          <img src="shot_similar_crop.png" alt="Two similar real appeal decisions: one upheld, one overruled, each with the reviewer's deciding sentence.">
+          <figcaption>Fig 2: Closest of 42,709 real appeal decisions</figcaption>
+        </figure>
+        <p style="margin-top:auto"><b>Tested:</b> 56 questions · 34 searches · 14 agent runs · 600 held-out appeals</p>
+        <p class="muted"><b style="color:var(--ink)">Stack:</b> React · FastAPI · ChromaDB · FHIR · MCP</p>
+      </section>
+
+      <!-- results -->
+      <section class="card">
+        <span class="tab" style="align-self:flex-start">Results</span>
+        <div>
+          <h3>Correct answers, 16 new questions</h3>
+          <div class="chart" role="img" aria-label="MedBridge 91 percent, AI alone 38 percent, fixed rule table 6 percent.">
+            <div class="row"><div class="lab"><b>MedBridge</b></div><div class="bar-wrap"><div class="bar me" style="width:72.8%"></div><span class="val" style="left:72.8%">91%</span></div></div>
+            <div class="row"><div class="lab">AI alone</div><div class="bar-wrap"><div class="bar" style="width:30.4%"></div><span class="val" style="left:30.4%">38%</span></div></div>
+            <div class="row"><div class="lab">Rule table</div><div class="bar-wrap"><div class="bar" style="width:4.8%"></div><span class="val" style="left:4.8%">6%</span></div></div>
+          </div>
+          <p class="muted" style="margin-top:6pt">Fig 3: Claude Sonnet 4.6, average of 2 runs</p>
+        </div>
+        <div class="kpi"><div class="n">82%</div><div class="l">right policy ranked first, searching only the patient's insurer</div></div>
+        <div class="kpi"><div class="n">14/14</div><div class="l">agent runs followed every step in order</div></div>
+        <div class="kpi"><div class="n">87%</div><div class="l">overturned when most similar past cases were (53% when few)</div></div>
+        <div class="take">Grounding in the insurer's own policy more than doubled correct answers. MedBridge prepares; a person decides.</div>
+        <div class="end"><img src="qr_github.svg" alt="QR code to the MedBridge project on GitHub"><div class="l"><b>Scan</b> to see the project.<br><b>Questions?</b> Leave a sticky note.</div></div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="bottom">
+    <div class="nu"><img class="seal" src="nu_seal_black.png" alt="Northeastern University seal"><img class="word" src="nu_wordmark_stacked_black.png" alt="Northeastern University"></div>
+    <div class="refs"><b>References</b>Lewis et al., NeurIPS 2020 · Yao et al., ICLR 2023 · Pandey et al., 2024 · Vatsal et al., 2024 · KFF, Medicare Advantage prior authorization, 2024 data · AMA prior authorization physician survey, 2024</div>
+  </footer>
+</div>
+</body>
+</html>

@@ -62,6 +62,18 @@ export default function App() {
     if (signedIn) apiFetch('/api/verticals').then(r => r.json()).then(setVerticals).catch(() => {});
   }, [signedIn]);
 
+  // Demo accounts only: sign in as another account without leaving the request (the review hand-off).
+  const switchUser = async (acct) => {
+    try {
+      const res = await fetch(`${API}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: acct.name, password: acct.pin }) });
+      if (!res.ok) return `Could not sign in as ${acct.name}.`;
+      const d = await res.json();
+      const u = { token: d.token, name: d.name, display: d.display || d.name, role: d.role };
+      setSession(u); setUser(u);
+      return null;
+    } catch { return 'Could not reach the server.'; }
+  };
   const signOut = () => { stopPolling(); setSession(null); setUser(null); setExpired(false); setView('select'); setVertical(null); setWorkflowId(null); setWorkflowData(null); setMode('home'); };
 
   const stopPolling = () => { if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; } };
@@ -86,6 +98,27 @@ export default function App() {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (mode === 'workflow' && view === 'select' && verticals.length) { setVertical(verticals[0]); setView('form'); }
   }, [mode, view, verticals]);
+
+  // Showcase: replay a recorded real run (no AI call); it still stops for a live approval.
+  const startReplay = async (scenario = 'denial') => {
+    setLoading(true);
+    try {
+      const res = await apiFetch('/api/workflow/replay', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scenario }),
+      });
+      if (!res.ok) throw new Error('The replay could not start');
+      const data = await res.json();
+      if (verticals.length) setVertical(verticals[0]);
+      setMode('workflow');
+      setWorkflowId(data.workflow_id);
+      setView('progress');
+      startPolling(data.workflow_id);
+    } catch (err) {
+      alert('Error: ' + err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSubmit = async (formData, aiProvider) => {
     setLoading(true);
@@ -174,7 +207,7 @@ export default function App() {
 
       <main id="main" ref={mainRef} tabIndex={-1} key={mode + (mode === 'workflow' ? view : '')} className="view-enter">
         {mode !== 'home' && <h1 className="sr-only">{{ workflow: 'New prior authorization request', chat: 'Ask a coverage question', history: 'Past requests', eval: 'Evaluation', team: 'Team' }[mode]}</h1>}
-      {mode === 'home' && <Landing onStart={startRequest} onChat={() => setMode('chat')} />}
+      {mode === 'home' && <Landing onStart={startRequest} onChat={() => setMode('chat')} onReplay={startReplay} />}
       {mode === 'chat' && <ChatPanel />}
       {mode === 'team' && user && <TeamPanel me={user} />}
       {mode === 'history' && <HistoryPanel items={history} onOpen={openFromHistory} />}
@@ -201,7 +234,7 @@ export default function App() {
 
         {/* ── PROGRESS / RESULT ── */}
         {(view === 'progress' || view === 'result') && (
-          <ProgressView workflowData={workflowData} onDecide={handleDecision} onStartNew={handleReset} user={authOn ? user : null} />
+          <ProgressView workflowData={workflowData} onDecide={handleDecision} onStartNew={handleReset} user={authOn ? user : null} demoAccounts={demoAccounts} onSwitchUser={authOn ? switchUser : null} />
         )}
       </>}
       </main>

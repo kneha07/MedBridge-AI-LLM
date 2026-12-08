@@ -18,6 +18,10 @@ export default function PatientTimeline({ timeline: tl, rule, source }) {
   const [w, setW] = useState(720);
   const [all, setAll] = useState(false);
   const [hover, setHover] = useState(null);
+  const [playT, setPlayT] = useState(null);   // playback cursor (a time), or null for the full timeline
+  const [metAt, setMetAt] = useState(null);   // when the policy duration was reached during playback
+  const raf = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(raf.current), []);
   useEffect(() => {
     if (!wrap.current) return;
     const ro = new ResizeObserver(([e]) => setW(Math.max(320, e.contentRect.width)));
@@ -63,6 +67,23 @@ export default function PatientTimeline({ timeline: tl, rule, source }) {
   const hov = (text) => ({ onMouseMove: (e) => show(e, text), onMouseLeave: () => setHover(null), style: { cursor: 'default' } });
 
   const ruleStart = data.doc.start;
+  const reduceMotion = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const play = () => {
+    cancelAnimationFrame(raf.current);
+    if (playT != null) { setPlayT(null); return; }  // the button stops a running playback
+    setMetAt(null);
+    let met = null;
+    const t0 = performance.now(), span = data.end - data.start, ms = 7000;
+    const tick = (now) => {
+      const f = Math.min(1, (now - t0) / ms), t = data.start + f * span;
+      if (rule && met == null && documented(tl, t).weeks >= rule.weeks) { met = t; setMetAt(t); }
+      if (f < 1) { setPlayT(t); raf.current = requestAnimationFrame(tick); } else setPlayT(null);
+    };
+    raf.current = requestAnimationFrame(tick);
+  };
+  const cut = playT ?? Infinity;
+  const shown = (t) => t <= cut;
+  const docNow = playT != null ? documented(tl, playT) : data.doc;
   const meds = tl.medications.filter(m => toT(m.end || tl.as_of) >= data.start);
 
   return (
@@ -70,18 +91,26 @@ export default function PatientTimeline({ timeline: tl, rule, source }) {
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 10, flexWrap: 'wrap', marginBottom: 2 }}>
         <div style={{ fontWeight: 800, color: '#18181b', fontSize: 16 }}>Conservative therapy timeline</div>
         <div style={{ fontSize: 13, color: '#71717a' }}>{source || 'Synthetic outpatient record'} · as of {fmt(toT(tl.as_of))}</div>
+        {!reduceMotion && (
+          <button type="button" className="tl-play" onClick={play} aria-label={playT != null ? 'Stop playback' : 'Play the history in date order'}>
+            {playT != null ? '■ Stop' : '▶ Play history'}
+          </button>
+        )}
         {data.capped && (
-          <button type="button" onClick={() => setAll(a => !a)} style={{ marginLeft: 'auto', fontSize: 12.5, fontWeight: 700, color: '#0f766e', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
+          <button type="button" onClick={() => setAll(a => !a)} style={{ marginLeft: reduceMotion ? 'auto' : 0, fontSize: 12.5, fontWeight: 700, color: '#0f766e', background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}>
             {all ? 'Last 3 years' : 'Whole history'}
           </button>
         )}
       </div>
 
       <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', margin: '8px 0 4px' }}>
-        <Stat value={`${data.doc.weeks} wks`} label="therapy with recorded dates" color={C.pt} />
+        <Stat value={`${docNow.weeks} wks`} label={playT != null ? `therapy so far · ${fmt(playT)}` : 'therapy with recorded dates'} color={C.pt} />
         {rule && <Stat value={`${rule.weeks} wks`} label="asked for by the cited policy" color={C.rule} />}
         <Stat value={tl.visits.length} label="back-pain visits" color={C.visit} />
         <Stat value={tl.imaging.length || 'None'} label="prior spine imaging" color={C.img} />
+        {metAt != null && rule && (
+          <span className="tl-met" role="status">✓ Policy duration reached {fmt(metAt)}</span>
+        )}
       </div>
 
       <div ref={wrap} style={{ position: 'relative' }}>
@@ -124,20 +153,28 @@ export default function PatientTimeline({ timeline: tl, rule, source }) {
             </g>
           )}
 
-          {tl.visits.filter(v => toT(v) >= data.start).map((v, i) => (
+          {playT != null && (
+            <g pointerEvents="none">
+              <line x1={x(playT)} x2={x(playT)} y1={top - 6} y2={H - 26} stroke="#18181b" strokeWidth="2" />
+              <text x={x(playT) + 4} y={H - 30} fontSize="11" fontWeight="700" fill="#18181b">{fmt(playT, { month: 'short', day: 'numeric' })}</text>
+            </g>
+          )}
+
+          {tl.visits.filter(v => toT(v) >= data.start && shown(toT(v))).map((v, i) => (
             <circle key={i} cx={x(toT(v))} cy={laneY(0)} r="5" fill="white" stroke={C.visit} strokeWidth="2" {...hov(`Back-pain visit · ${fmt(toT(v))}`)} />
           ))}
 
-          {tl.therapy.map((t, i) => (
+          {tl.therapy.filter(t => shown(toT(t.start))).map((t, i) => (
             <g key={i}>
-              <rect x={x(toT(t.start))} y={laneY(1) - 7} width={Math.max(4, x(toT(t.end)) - x(toT(t.start)))} height="14" rx="7" fill={C.pt} fillOpacity="0.18" stroke={C.pt} strokeOpacity="0.5"
+              <rect x={x(toT(t.start))} y={laneY(1) - 7} width={Math.max(4, x(Math.min(toT(t.end), cut)) - x(toT(t.start)))} height="14" rx="7" fill={C.pt} fillOpacity="0.18" stroke={C.pt} strokeOpacity="0.5"
                 {...hov(`${cap(t.type)} · ${t.sessions} sessions · ${fmt(toT(t.start))} – ${fmt(toT(t.end))} (${weeks(toT(t.end) - toT(t.start))} wks)`)} />
-              {(t.session_dates || []).map(s => <circle key={s} cx={x(toT(s))} cy={laneY(1)} r="3.2" fill={C.pt} pointerEvents="none" />)}
+              {(t.session_dates || []).filter(s => shown(toT(s))).map(s => <circle key={s} cx={x(toT(s))} cy={laneY(1)} r="3.2" fill={C.pt} pointerEvents="none" />)}
             </g>
           ))}
 
           {meds.map((m, i) => {
-            const s = x(toT(m.start)), e = x(toT(m.end || tl.as_of)), color = m.opioid ? C.opioid : C.med;
+            if (!shown(toT(m.start))) return null;
+            const s = x(toT(m.start)), e = x(Math.min(toT(m.end || tl.as_of), cut)), color = m.opioid ? C.opioid : C.med;
             const y = laneY(2) - 6 + (i % 2) * 6;
             if (m.stop_date_unknown) {  // uploaded FHIR: prescribed on this date, stop date not in the file
               const same = meds.filter(o => o.stop_date_unknown && o.start === m.start);
@@ -151,7 +188,7 @@ export default function PatientTimeline({ timeline: tl, rule, source }) {
             );
           })}
 
-          {tl.imaging.filter(im => toT(im.date) >= data.start).map((im, i) => {
+          {tl.imaging.filter(im => toT(im.date) >= data.start && shown(toT(im.date))).map((im, i) => {
             const cx = x(toT(im.date)), cy = laneY(3);
             return <path key={i} d={`M${cx} ${cy - 7} L${cx + 7} ${cy} L${cx} ${cy + 7} L${cx - 7} ${cy} Z`} fill={C.img} {...hov(`${im.modality} · ${im.body_site} · ${fmt(toT(im.date))}`)} />;
           })}

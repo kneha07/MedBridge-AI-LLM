@@ -64,6 +64,7 @@ def for_model(result: dict) -> dict:
 
 
 MAX_NUDGES = 2  # times the runner asks the model to continue when it stops before the required steps are done
+GROQ_MAX_TOKENS = 2048  # per model turn, reasoning included
 
 
 class SequenceGuard:
@@ -248,13 +249,18 @@ async def run_agent_groq(vertical_id: str, form_data: dict, callback: Callable, 
                         messages=messages,
                         tools=groq_tools,
                         tool_choice="auto",
-                        max_tokens=1024,
+                        # gpt-oss spends reasoning tokens from this budget too; 1024 could cut a long form call short
+                        max_tokens=GROQ_MAX_TOKENS,
                     )
                 )
                 break
             except Exception as e:
-                if "rate_limit" in str(e).lower() and attempt < 2:
+                text = str(e).lower()
+                if "rate_limit" in text and attempt < 2:
                     await asyncio.sleep(15)
+                elif "tool_use_failed" in text and attempt < 2:
+                    # Groq rejects a tool call whose arguments are not valid JSON; sampling again usually fixes it
+                    continue
                 else:
                     raise
 
@@ -271,7 +277,12 @@ async def run_agent_groq(vertical_id: str, form_data: dict, callback: Callable, 
 
         for tc in msg.tool_calls:
             tool_name = tc.function.name
-            tool_input = json.loads(tc.function.arguments or "{}")
+            try:
+                tool_input = json.loads(tc.function.arguments or "{}")
+            except json.JSONDecodeError:
+                messages.append({"role": "tool", "tool_call_id": tc.id, "content": json.dumps(
+                    {"error": f"The arguments for {tool_name} were not valid JSON. Call {tool_name} again."})})
+                continue
 
             reason = guard.check(tool_name)
             if reason:

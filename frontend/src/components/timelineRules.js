@@ -24,10 +24,12 @@ export function requiredWeeks(passages = []) {
 }
 
 // Weeks covered by therapy with a recorded end (union of intervals). Open-ended prescriptions are left out:
-// "no stop date" in the record is not evidence the patient kept taking the drug.
-export function documented(tl) {
+// "no stop date" in the record is not evidence the patient kept taking the drug. `until` counts only up to that
+// time (the timeline's playback).
+export function documented(tl, until = Infinity) {
   const iv = [...tl.therapy.map(t => [toT(t.start), toT(t.end)]),
-    ...tl.medications.filter(m => m.end).map(m => [toT(m.start), toT(m.end)])].sort((a, b) => a[0] - b[0]);
+    ...tl.medications.filter(m => m.end).map(m => [toT(m.start), toT(m.end)])]
+    .filter(([s]) => s <= until).map(([s, e]) => [s, Math.min(e, until)]).sort((a, b) => a[0] - b[0]);
   let total = 0, cur = null;
   for (const [s, e] of iv) {
     if (!cur || s > cur[1]) { if (cur) total += cur[1] - cur[0]; cur = [s, e]; } else cur[1] = Math.max(cur[1], e);

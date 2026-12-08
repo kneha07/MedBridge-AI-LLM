@@ -31,7 +31,7 @@ function Check({ state, title, detail }) {
 const card = { margin: '0 0 24px' };
 const panel = { background: 'white', borderRadius: 20, border: '1px solid #e7e5e4', boxShadow: '0 8px 32px rgba(15,23,42,0.08)', overflow: 'hidden' };
 
-export function ApprovalCard({ workflow, onDecide, user }) {
+export function ApprovalCard({ workflow, onDecide, user, demoAccounts = [], onSwitchUser }) {
   const [note, setNote] = useState('');
   const [reviewer, setReviewer] = useState('Dr. Sarah Chen');
   const [busy, setBusy] = useState(false);
@@ -74,8 +74,17 @@ export function ApprovalCard({ workflow, onDecide, user }) {
 
   // With sign-in on, the server takes the reviewer from the token; these only decide what the buttons say.
   const ownRequest = !!user && workflow?.submitted_by === user.name;
-  const blocked = user && user.role !== 'reviewer' ? 'Only a reviewer can approve or reject. Sign in as a reviewer to continue.'
-    : ownRequest ? 'You submitted this request, so someone else must approve it.' : '';
+  const blocked = user && user.role !== 'reviewer' ? 'Only a reviewer can approve or submit it.'
+    : ownRequest ? 'You submitted this request, so a different reviewer has to approve it.' : '';
+  // Public demo accounts only: hand the review to a reviewer who did not submit it, in one click.
+  const handoff = blocked && onSwitchUser
+    ? demoAccounts.find(a => a.role === 'reviewer' && a.name !== workflow?.submitted_by && a.name !== user?.name) : null;
+  const switchUser = async () => {
+    setBusy(true); setError('');
+    const problem = await onSwitchUser(handoff);
+    if (problem) setError(problem);
+    setBusy(false);
+  };
   const decide = async (approved) => {
     setBusy(true); setError('');
     const problem = await onDecide(approved, user ? user.name : reviewer, note);
@@ -130,11 +139,29 @@ export function ApprovalCard({ workflow, onDecide, user }) {
           <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: 0.6, textTransform: 'uppercase', color: '#71717a', margin: '8px 0 2px' }}>Request</div>
           {rows.filter(r => r[0] !== 'Policy sources').map(([k, v]) => (
             <div key={k} style={{ display: 'flex', gap: 16, padding: '10px 0', borderBottom: '1px solid #f5f5f4', fontSize: 15 }}>
-              <div style={{ width: 190, color: '#71717a', fontWeight: 600, flexShrink: 0 }}>{k}</div>
-              <div style={{ color: '#18181b', fontWeight: 500 }}>{String(v)}</div>
+              <div style={{ width: 'min(190px, 42%)', color: '#71717a', fontWeight: 600, flexShrink: 0 }}>{k}</div>
+              <div style={{ color: '#18181b', fontWeight: 500, minWidth: 0, overflowWrap: 'anywhere' }}>{String(v)}</div>
             </div>
           ))}
         </div>
+        {blocked ? (
+        <div style={{ padding: '14px 24px 22px', display: 'grid', gap: 12 }}>
+          <div role="status" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 12, padding: '14px 16px' }}>
+            <span style={{ width: 10, height: 10, borderRadius: '50%', background: '#f59e0b', animation: 'pulse 1.5s infinite', flexShrink: 0 }} />
+            <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+              <div style={{ fontWeight: 800, color: '#166534', fontSize: 15.5 }}>Sent for review. Waiting for a reviewer.</div>
+              <div style={{ color: '#3f6212', fontSize: 14 }}>{blocked} Nothing goes to the payer until then.</div>
+            </div>
+            {handoff && (
+              <button type="button" disabled={busy} onClick={switchUser} className="decide-btn"
+                style={{ padding: '11px 18px', borderRadius: 12, border: 'none', background: '#15803d', color: 'white', fontWeight: 800, fontSize: 14.5, cursor: 'pointer', flex: '1 1 auto', maxWidth: '100%' }}>
+                Switch to {handoff.name} (reviewer) to approve
+              </button>
+            )}
+          </div>
+          {error && <div role="alert" style={{ color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12, padding: '10px 14px', fontSize: 14.5, fontWeight: 600 }}>{error}</div>}
+        </div>
+        ) : (
         <div style={{ padding: '14px 24px 22px', display: 'grid', gap: 12 }}>
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             {user
@@ -144,12 +171,13 @@ export function ApprovalCard({ workflow, onDecide, user }) {
             <input value={note} onChange={e => setNote(e.target.value)} aria-label="Reviewer note" placeholder="Optional note"
               style={{ flex: 1, minWidth: 200, padding: '12px 14px', border: '1px solid #d4d4d8', borderRadius: 12, fontSize: 15 }} />
           </div>
-          {(blocked || error) && <div role="alert" style={{ color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12, padding: '10px 14px', fontSize: 14.5, fontWeight: 600 }}>{blocked || error}</div>}
+          {error && <div role="alert" style={{ color: '#92400e', background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12, padding: '10px 14px', fontSize: 14.5, fontWeight: 600 }}>{error}</div>}
           <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
-            <button disabled={busy || !!blocked} className="decide-btn" onClick={() => decide(false)} style={{ padding: '13px 24px', borderRadius: 12, border: '1px solid #fca5a5', background: 'white', color: '#b91c1c', fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>Reject</button>
-            <button disabled={busy || !!blocked} className="decide-btn" onClick={() => decide(true)} style={{ padding: '13px 28px', borderRadius: 12, border: 'none', color: 'white', fontWeight: 800, fontSize: 15, cursor: 'pointer', background: '#15803d', boxShadow: '0 6px 16px rgba(21,128,61,0.3)' }}>Approve &amp; submit</button>
+            <button disabled={busy} className="decide-btn" onClick={() => decide(false)} style={{ padding: '13px 24px', borderRadius: 12, border: '1px solid #fca5a5', background: 'white', color: '#b91c1c', fontWeight: 700, fontSize: 15, cursor: 'pointer' }}>Reject</button>
+            <button disabled={busy} className="decide-btn" onClick={() => decide(true)} style={{ padding: '13px 28px', borderRadius: 12, border: 'none', color: 'white', fontWeight: 800, fontSize: 15, cursor: 'pointer', background: '#15803d', boxShadow: '0 6px 16px rgba(21,128,61,0.3)' }}>Approve &amp; submit</button>
           </div>
         </div>
+        )}
       </div>
       <CitationDrawer cite={open} onClose={() => setOpen(null)} />
     </div>

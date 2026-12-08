@@ -11,7 +11,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 CORPUS = Path(__file__).parent / "corpus"
-UA = "Mozilla/5.0 (course research project; contact kumari.neh@northeastern.edu)"
+UA = "Mozilla/5.0 (MedBridge course research project)"
 
 AETNA_END = ("CPT Codes / HCPCS Codes / ICD-10 Codes", "\nCPT codes covered", "\nBackground\n")
 AETNA = "https://www.aetna.com/cpb/medical/data/"
