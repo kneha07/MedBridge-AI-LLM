@@ -1,17 +1,19 @@
 \documentclass[final]{cvpr}
+
 \usepackage{times}
 \usepackage{graphicx}
 \usepackage{amsmath}
 \usepackage{amssymb}
+\usepackage{booktabs}
 \usepackage{float}
 \usepackage{caption}
 \usepackage{tikz}
-\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,backgrounds}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric}
 \usepackage[pagebackref=true,breaklinks=true,colorlinks,bookmarks=false]{hyperref}
 
 \begin{document}
 
-\title{MedBridge: A Policy-Grounded, Tool-Using LLM Agent for Healthcare Prior Authorization and Denial Appeal}
+\title{MedBridge: A Policy-Grounded, Human-in-the-Loop LLM Agent and Chatbot for Healthcare Prior Authorization}
 
 \author{Neha Kumari\\
 Northeastern University\\
@@ -22,106 +24,222 @@ kumari.neh@northeastern.edu}
     \maketitle
     \begin{center}
       \centering
-      \includegraphics[width=0.8\textwidth]{fig/cover_workflow.png}
-      \captionof{figure}{MedBridge web interface: the agent's tool calls (policy scan, record analysis, form fill, submission, status tracking) stream to the user in real time. Screenshot of our own prototype.}
+      \includegraphics[width=0.495\textwidth]{fig/chat_turn1.png}\hfill
+      \includegraphics[width=0.495\textwidth]{fig/chat_turn2.png}
+      \captionof{figure}{The MedBridge policy chatbot in a two-turn conversation. A clinic staff member asks a coverage question (left) and a follow-up that depends on it (right). The model searches the payer's real policy documents, answers only from the retrieved passages and marks each claim with a numbered source; each source is labeled official and opens the quoted passage. Live answers from gpt-oss-120b on Groq; the evaluation in Section~\ref{sec:results} uses Claude Sonnet 4.6 on Amazon Bedrock. \textbf{Live app:} \url{https://medbridge-ai-llm.amplify.app} (demo sign-in: \texttt{bob}, PIN 1357; reviewer \texttt{alice}, PIN 2468). \textbf{Code:} \url{https://github.com/kneha07/MedBridge-AI-LLM}.}
       \label{fig_teaser}
     \end{center}
 }]
 
 %-------------------------------------------------------------------------
 \section{Abstract}
-Prior authorization (PA) requires clinicians to obtain insurer approval before many tests and treatments, a manual, fax-driven process that delays care and is frequently followed by labor-intensive appeals. We present \emph{MedBridge}, a domain-specific chatbot-agent that takes one structured request (patient, payer, treatment, diagnosis, clinical justification) and autonomously runs the PA workflow: it retrieves payer policy criteria with retrieval-augmented generation (RAG), analyzes clinical records, completes the form, pauses for human approval, then submits, tracks the decision and, on denial, drafts an appeal citing the retrieved policy text. The output is a reviewed request with an audit trail, or a cited appeal letter awaiting physician signature. MedBridge targets clinic administrative staff and demonstrates how RAG plus an LLM tool-use loop can reduce administrative burden while keeping every claim traceable to a source.
+Prior authorization (PA) requires clinics to obtain insurer approval before many tests and treatments; the manual process delays care, and denials are rarely appealed although most appeals succeed. We present \emph{MedBridge}, which extends a \textbf{1st-place solo hackathon prototype} into a policy-grounded assistant for clinic staff. A chatbot answers coverage questions from retrieval over 12 public payer and CMS policy documents and cites its sources. An LLM agent turns one structured request into a completed PA form, pauses for a second person's approval, submits and tracks it (simulated), and on denial drafts an appeal that quotes the policy. The tool order is enforced in code, and the review screen shows the patient's therapy history against the policy's required duration and the most similar of 42{,}709 real California independent medical reviews. On 16 held-out questions, Claude Sonnet 4.6 answered 91\% correctly with retrieval, against 38\% without retrieval and 6\% with the hard-coded policy table the project started from; every answer cited a correct source. The agent produced the full expected tool sequence in 41 of 44 runs on two LLM providers. Payer interfaces are simulated and no real patient data is used. The system is deployed on AWS and can be tried at \url{https://medbridge-ai-llm.amplify.app}.
 
 %-------------------------------------------------------------------------
 \section{Introduction}
-\noindent\fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{\small\textbf{MedBridge won 1st place at the AI Agents Hackathon, hosted by OSS4AI in collaboration with Beta Fund and Gravitational Ventures, and was built solo} \cite{medbridge_hackathon}. This paper describes how that prototype is rebuilt and extended for this course.}}
+
+\textbf{The problem.} In an American Medical Association survey of 1{,}000 physicians (fielded December 2023), 94\% said prior authorization delays necessary care, 24\% reported a serious adverse event for a patient, and physicians reported completing an average of 43 requests a week, about 12 hours of physician and staff time \cite{ama2024} (the AMA opposes prior authorization, so these are advocacy-group survey results). In 2024 Medicare Advantage insurers fully or partially denied 4.1 million of 52.8 million requests; 80.7\% of appealed denials were overturned, yet only 11.5\% of denials were appealed \cite{kff2024}. Reported waits are contested: about two-thirds of physicians in an earlier AMA survey waited at least one business day \cite{ama2018}, whereas insurer-reported medians are about one day \cite{kffmetrics}. A manual request cost providers \$10.92 against \$1.88 electronically in the 2019 CAQH Index \cite{caqh2019}, and federal rule CMS-0057-F requires large payers to offer prior-authorization APIs by January 2027 \cite{cms0057f}.
+
+\textbf{Users.} The primary users are prior-authorization coordinators and administrative staff in outpatient clinics, who assemble requests from payer rules and chart notes; a senior colleague reviews requests, and physicians sign appeals. They need to know what a specific payer requires for a specific service, to send a complete request the first time, to answer a denial with a defensible appeal, and to keep a record of who approved what.
+
+\textbf{Why a general LLM falls short.} A general chatbot does not know current payer-specific criteria, cannot act (prepare, submit, track, appeal), and gives answers that cannot be traced to a source, which matters when a wrong coverage claim ends up in a submission. MedBridge combines two techniques from the course: \textbf{Knowledge Augmentation \& Retrieval} (policy documents in a vector database, retrieved per question or request) and \textbf{Agentic Workflows \& Tool Use} (a tool-calling loop that branches on denial).
 
 \smallskip
-General-purpose LLMs converse fluently but lack three things a PA assistant needs: (i) current, payer-specific coverage criteria, (ii) the ability to \emph{act} (submit, track, appeal) rather than only advise, and (iii) traceability, since a wrong coverage claim in a submission has real consequences. The burden is well documented. In the American Medical Association's 2024 survey of 1{,}000 physicians, 94\% said prior authorization delays necessary care, 24\% reported a serious adverse event for a patient, and practices reported completing 43 requests and spending about 12 staff hours per physician each week \cite{ama2024} (the AMA opposes prior authorization, so these are advocacy-group survey results). Denials are common and mostly wrong when challenged: in 2024 Medicare Advantage insurers fully or partially denied 4.1 million of 52.8 million requests, yet 80.7\% of appealed denials were overturned, while only 11.5\% of denials were appealed \cite{kff2024}. Waits are contested: in an earlier AMA survey (2017 data) about two-thirds of physicians reported waiting at least one business day for a decision and roughly 30\% three days or longer \cite{ama2018}, whereas insurer-reported metrics show median standard-request response times of about one day \cite{kffmetrics}. Manual handling is costly: in the 2019 CAQH Index a manual prior authorization cost providers \$10.92 against \$1.88 electronically \cite{caqh2019}. This pattern, in which most appealed denials succeed but few are appealed, motivates a tool that drafts well-supported requests and appeals for human review.
-
-MedBridge addresses these gaps with two course techniques: \textbf{Knowledge Augmentation \& Retrieval} (policy documents embedded in a vector database and retrieved per request) and \textbf{Agentic Workflows \& Tool Use} (an LLM-driven loop that chooses among six tools and branches on denial). The prototype was first built as a solo hackathon project that won 1st place; this work extends it by replacing hard-coded policy lookups with retrieval over real payer documents and by defining a quantitative evaluation.
+\noindent\fbox{\parbox{\dimexpr\linewidth-2\fboxsep-2\fboxrule\relax}{\small
+\textbf{MedBridge won 1st place at the AI Agents Hackathon, hosted by OSS4AI in collaboration with Beta Fund and Gravitational Ventures, and was built solo} \cite{medbridge_hackathon}. That version had the agent loop, a live step interface and simulated payer responses, but hand-written policy data, no review step and no evaluation. Everything in Sections~\ref{sec:contrib}--\ref{sec:results} was built for this course.}}
 
 %-------------------------------------------------------------------------
 \section{Related Work}
-\textbf{RAG.} Lewis \etal\cite{lewis2020rag} combine a parametric generator with a non-parametric retriever to ground outputs in external text. In medicine, Xiong \etal\cite{xiong2024medrag} benchmark RAG for medical QA and find retrieval improves accuracy over closed-book prompting. MedBridge applies the same principle to payer coverage policy rather than biomedical QA.
+\textbf{Retrieval-augmented generation.} Lewis \etal\cite{lewis2020rag} combine a parametric generator with a non-parametric retriever to ground outputs in external text, and Xiong \etal\cite{xiong2024medrag} report that retrieval improves medical question answering over prompting alone. We apply the same principle to payer coverage policy, where documents differ by payer and change over time.
 
-\textbf{Tool-using agents.} ReAct \cite{yao2023react} interleaves reasoning with actions and observations; Toolformer \cite{schick2023toolformer} trains models to call APIs. MedBridge uses native function calling in a ReAct-style loop in which the model, not a fixed script, selects the next tool.
+\textbf{Tool-using agents.} ReAct \cite{yao2023react} interleaves reasoning with actions and observations, and Toolformer \cite{schick2023toolformer} trains models to call APIs. MedBridge uses native function calling in a ReAct-style loop in which the model selects the next tool; unlike a free loop, a guard in our runner enforces the order of the steps that have outside effects.
 
-\textbf{Clinical LLMs.} Med-PaLM \cite{singhal2022medpalm} shows LLMs encode clinical knowledge but still require expert evaluation. We avoid relying on parametric medical knowledge and instead retrieve criteria at inference time.
+\textbf{Clinical language models.} Singhal \etal\cite{singhal2022medpalm} show that LLMs encode clinical knowledge but still need expert evaluation. We avoid relying on parametric knowledge of coverage rules and retrieve them at inference time; our no-retrieval baseline measures what that knowledge is worth.
 
-\textbf{LLMs for prior authorization.} Pandey \etal\cite{pandey2024multiagent} split medical-necessity justification across specialized LLM agents and report high checklist accuracy with GPT-4; Vatsal \etal\cite{vatsal2024gpt} frame prior authorization as guideline-based question answering over patient records and report a mean weighted F1 of 0.61; Awan and Raza \cite{awan2026pa} find that LLM-drafted prior-authorization letters have strong clinical content but weak administrative elements such as missing billing codes. Selvaraj \etal\cite{selvaraj2026fairness} evaluate the fairness of an automated prior-authorization system. These works evaluate judgments or letters; to our knowledge, none combines retrieval over real payer policy documents with a tool-using agent, a human approval gate and denial-triggered appeal drafting with citations, which is the combination explored here. (Literature search to be extended in Phase 2.)
+\textbf{LLMs for prior authorization.} Pandey \etal\cite{pandey2024multiagent} split medical-necessity justification across specialized LLM agents; Vatsal \etal\cite{vatsal2024gpt} frame prior authorization as guideline-based question answering over patient records (mean weighted F1 0.61); Awan and Raza \cite{awan2026pa} find that LLM-drafted PA letters have strong clinical content but weak administrative elements; Selvaraj \etal\cite{selvaraj2026fairness} study the fairness of an automated PA system. Vendors such as Cohere Health sell AI-assisted PA to health plans \cite{cohere2025profile}, and patient-facing tools draft denial appeals \cite{pymnts2026appeals}.
+
+\textbf{Gap.} These works evaluate judgments or letters in isolation, and the products serve payers or patients. To our knowledge, none combines retrieval over real payer policies, a tool-using agent with enforced step order, a human approval gate, denial-triggered appeals with citations, and outcome evidence from real appeal decisions in one clinic-side workflow.
 
 %-------------------------------------------------------------------------
 \section{Technical Contribution}
-\begin{enumerate}
-\item \textbf{Policy-grounded scan tool.} The \texttt{scan\_insurance\_policy} tool retrieves top-$k$ policy passages from a ChromaDB index (embeddings: all-MiniLM-L6-v2 \cite{reimers2019sbert}; cosine similarity; 160-word chunks, 30-word overlap), filtered to the requesting payer plus payer-agnostic documents. Each passage carries source title, URL, similarity score, and a \texttt{synthetic} flag so demo data is never mistaken for real policy.
-\item \textbf{Human-in-the-loop gate.} Outward-facing tools (submission) are marked as requiring approval; the agent loop blocks until a reviewer approves or rejects, and every action is written to a persisted audit trail (SQLite).
-\item \textbf{Denial-conditioned appeal loop.} After \texttt{track\_authorization\_status} returns a denial code, the agent calls \texttt{draft\_appeal}, which retrieves supporting policy text and cites it in the letter.
-\item \textbf{Cited policy chatbot.} A conversational endpoint (\texttt{/api/chat}) lets staff ask coverage and appeal questions. The model calls \texttt{search\_policy} (RAG) or a structured payer lookup, must answer only from returned passages, and the UI shows each source with an official/demo-data badge.
-\item \textbf{Vertical-plugin architecture.} Tools, prompts, form schema, and step display live in one module per vertical (healthcare, legal, finance); the runner, API, and UI are generic. The runner supports Groq (gpt-oss-120b by default; Llama 3.3 70B was originally used but is no longer served by Groq), Claude through the Anthropic API, and Claude on Amazon Bedrock, selected by one setting. The results below were obtained on Groq; Claude and Bedrock runs are planned.
-\item \textbf{Evaluation protocol} (Section~\ref{sec:method}) measuring retrieval quality, agent trajectory correctness, and citation faithfulness.
+\label{sec:contrib}
+The contribution is an end-to-end, auditable pipeline rather than a new model, with an evaluation for each stage.
+\begin{enumerate}\itemsep1pt
+\item \textbf{Payer-scoped retrieval over real policies.} Twelve public documents (Aetna, CMS, two Blue Cross Blue Shield plans, UnitedHealthcare, Cigna and the HealthHelp radiology guideline) are split into 160-word chunks with 30-word overlap (191 chunks), embedded with all-MiniLM-L6-v2 \cite{reimers2019sbert} and stored in ChromaDB with source URL, payer and retrieval date. Search is filtered to the requesting payer; a payer with no documents returns nothing rather than another payer's policy.
+\item \textbf{Cited policy chatbot.} A multi-turn chat endpoint gives the model a \texttt{search\_policy} tool. The model must answer only from the returned passages, the interface lists each source with its passage, and the model says so when the collection does not cover a payer (Humana and Medicaid are not indexed).
+\item \textbf{Agent with step order enforced in code.} The workflow agent chooses among six tools: scan the insurance policy (RAG), analyze the patient record, fill the form, submit, track the status and draft an appeal. A \emph{SequenceGuard} refuses a tool called before its prerequisites (the model is told which step to call instead), refuses a second submission, allows an appeal only after a denial, and nudges the model up to twice if it stops early. Malformed tool calls are returned to the model to retry instead of ending the run.
+\item \textbf{Human approval with roles.} The loop pauses before submission. Staff accounts prepare requests; only a reviewer account can approve or reject, nobody can approve their own request, and the approver's name comes from the signed token. Every step and decision is written to an audit trail.
+\item \textbf{Patient evidence against the policy.} Records come from the MIMIC-IV demo \cite{mimicdemo}, Synthea synthetic patients \cite{synthea} or an uploaded FHIR R4 bundle \cite{fhir}. For outpatient records the review screen draws visits, therapy sessions, prescriptions and imaging on a timeline, and compares the weeks of therapy with recorded dates to the duration the retrieved policy passage asks for (read from the text, not hard-coded).
+\item \textbf{Denial-conditioned appeal.} On a denial the agent drafts an appeal that quotes the retrieved policy passage and the patient's documented diagnoses, medications and therapy dates. A prescription without a stop date is not counted, so the duration cannot grow with the calendar. The draft always needs physician sign-off.
+\item \textbf{Similar real reviews.} The review screen shows the nearest of 42{,}709 California independent medical reviews \cite{dmhc_imr} of the same treatment type, whether each overruled the health plan, and the reviewer's deciding sentence.
+\item \textbf{Provider-independent runner.} One setting selects Groq (gpt-oss-120b), Claude through the Anthropic API, or Claude on Amazon Bedrock. The retrieval and record tools are also exposed as a Model Context Protocol server; submission is not, because an MCP client has no approval gate.
 \end{enumerate}
 
 %-------------------------------------------------------------------------
 \begin{figure*}[t]
 \centering
+\resizebox{\textwidth}{!}{%
 \begin{tikzpicture}[
-  node distance=5mm and 9mm,
-  box/.style={draw,rounded corners,align=center,minimum height=9mm,minimum width=26mm,font=\small,fill=blue!6},
-  store/.style={draw,cylinder,shape border rotate=90,aspect=0.25,align=center,minimum height=11mm,minimum width=22mm,font=\small,fill=orange!12},
+  box/.style={draw,rounded corners,align=center,minimum height=9mm,minimum width=27mm,font=\small,fill=blue!6},
+  store/.style={draw,cylinder,shape border rotate=90,aspect=0.25,align=center,minimum height=11mm,minimum width=24mm,font=\small,fill=orange!12},
   ext/.style={draw,dashed,rounded corners,align=center,minimum height=9mm,font=\small,fill=gray!10},
-  arr/.style={-{Stealth[length=2mm]},thick}]
-\node[ext] (user) at (0,0) {Clinic staff\\(React form)};
-\node[box] (api) at (4.6,0) {FastAPI\\\texttt{/workflow/submit}};
-\node[box] (loop) at (9.6,0) {Agent runner\\LLM $\to$ tool call\\$\to$ observe $\to$ repeat};
-\node[ext] (llm) at (14.6,0) {LLM provider\\Groq / Claude / Bedrock};
-\node[box,fill=green!8] (status) at (4.6,-2.2) {Status + audit\\store (SQLite)};
-\node[box] (tools) at (9.6,-3.0) {Healthcare vertical\\6 tools};
-\node[store] (vec) at (4.6,-4.6) {ChromaDB\\policy index};
-\node[ext] (docs) at (0,-4.6) {Policy documents\\(\texttt{rag/corpus})};
-\node[box,fill=green!8] (ehr) at (14.6,-3.0) {Patient records\\(MIMIC-IV demo)};
-\node[box,fill=red!8] (appeal) at (9.6,-5.0) {If denied: \texttt{draft\_appeal}\\+ cited policy text};
-\draw[arr] (user) -- (api);
-\draw[arr] (api) -- (loop);
+  arr/.style={-{Stealth[length=2mm]},thick},
+  num/.style={circle,draw,fill=white,inner sep=0.7pt,font=\tiny}]
+\node[ext] (staff) at (0,0) {Clinic staff (``Bob'')\\React UI / phone};
+\node[ext] (rev) at (0,-2.0) {Reviewer (``Alice'')\\React UI};
+\node[box] (api) at (4.8,-1.0) {FastAPI\\sign-in, roles\\\texttt{/chat}, \texttt{/workflow}};
+\node[box,fill=cyan!8] (chat) at (9.6,1.3) {Policy chatbot\\multi-turn tool loop\\\texttt{search\_policy}};
+\node[box] (loop) at (9.6,-1.0) {Agent runner\\LLM $\to$ tool $\to$ observe\\+ SequenceGuard};
+\node[ext] (llm) at (13.2,0.15) {LLM provider\\Claude on Bedrock /\\Claude API / Groq};
+\node[box,fill=yellow!20] (gate) at (4.8,-3.4) {Approval gate\\timeline + similar\\cases shown};
+\node[box,fill=green!8] (db) at (0,-4.2) {SQLite: requests,\\steps, audit, users};
+\node[box] (tools) at (9.6,-3.4) {Healthcare vertical\\6 tools};
+\node[store] (vec) at (14.8,-2.4) {ChromaDB\\191 policy chunks};
+\node[store] (imr) at (4.8,-5.8) {ChromaDB\\42{,}709 IMR cases};
+\node[box,fill=green!8] (ehr) at (14.8,-4.6) {Patient records\\MIMIC-IV, Synthea,\\FHIR upload};
+\node[ext] (payer) at (9.6,-5.8) {Payer (simulated)\\FHIR Claim / ClaimResponse};
+\node[box,fill=red!8] (appeal) at (14.8,-6.6) {If denied:\\cited appeal draft};
+\draw[arr] (staff) -- node[num]{1} (api);
+\draw[arr] (api) -- node[num,pos=0.4]{2} (chat);
+\draw[arr,<->] (chat) -- (llm);
+\draw[arr,<->] (chat.east) -- (17.0,1.3) |- (vec.east);
+\draw[arr] (api) -- node[num]{3} (loop);
 \draw[arr,<->] (loop) -- (llm);
 \draw[arr,<->] (loop) -- (tools);
-\draw[arr] (loop.south west) -- (status.north east);
-\draw[arr] (status.west) -| (user.south);
-\draw[arr] (docs) -- node[above,font=\scriptsize]{chunk+embed} (vec);
-\draw[arr,<->] (tools.south west) -- node[above,font=\scriptsize,sloped]{top-$k$} (vec.east);
+\draw[arr,<->] (tools) -- node[above,font=\scriptsize,sloped]{top-$k$} (vec);
 \draw[arr] (tools) -- (ehr);
-\draw[arr] (tools) -- (appeal);
-\end{tikzpicture}
-\caption{System design. Staff use the chat or submit one form; the agent loop calls tools, retrieves payer policy passages from the vector index, and streams step status back to the UI. A denial triggers a cited appeal draft. Dashed boxes are external to our code; patient records and payer submission are simulated in the current prototype.}
+\draw[arr] (loop) -- node[num]{4} (gate);
+\draw[arr] (rev.east) -- node[num]{5} (gate.north west);
+\draw[arr] (imr) -- (gate);
+\draw[arr] (gate) -- node[num]{6} (tools);
+\draw[arr] (tools) -- node[num]{7} (payer);
+\draw[arr] (payer) -- node[num]{8} (appeal);
+\draw[arr] (gate.west) -- node[above,font=\scriptsize,sloped]{audit} (db.east);
+\end{tikzpicture}}
+\caption{Final system design. (1) Staff sign in and either (2) chat with the policy chatbot, which searches the payer-filtered policy index and cites passages, or (3) submit a request to the agent runner, which calls the six tools in an order enforced by SequenceGuard. (4) Before submission the run pauses; (5) a reviewer, who cannot be the submitter, sees the therapy timeline and similar real reviews and approves or rejects. (6--7) On approval the request is submitted to a simulated payer as a FHIR-shaped Claim and tracked; (8) a denial triggers a cited appeal draft. Dashed boxes are outside our code; the payer is simulated.}
 \label{fig:system}
 \end{figure*}
 
-\section{System Design}
-Figure~\ref{fig:system} shows the components. Two entry points share the retriever: a stateless chat endpoint (tool loop with \texttt{search\_policy}) and the workflow agent. A workflow request flows: UI $\to$ FastAPI (background task) $\to$ agent runner. The runner sends the request and tool schemas to the LLM, executes whichever tool the model selects, appends the observation, and repeats until the model stops calling tools. Tools: \texttt{scan\_insurance\_policy} (RAG), \texttt{analyze\_medical\_records}, \texttt{fill\_authorization\_form}, \texttt{submit\_authorization}, \texttt{track\_authorization\_status}, \texttt{draft\_appeal}. Before the submission tool runs, the loop pauses and the UI shows a review screen; approval resumes it, rejection stops it. Step events and the audit trail are persisted in SQLite and polled by the UI every 1.5\,s.
+\section{Final System Design}
+Figure~\ref{fig:system} shows the components and workflow. The backend is FastAPI with SQLite for requests, steps, the audit trail and accounts; the interface is React (Vite) and can be installed on a phone from the browser. A request runs as a background task: the runner sends the request and tool schemas to the LLM, executes the selected tool, appends the observation and repeats until all required steps have run. Before \texttt{submit\_authorization} the request becomes \emph{awaiting approval}; the reviewer's decision resumes or ends the run. The submit step builds a FHIR-shaped Bundle with a \texttt{Claim} (use \texttt{preauthorization}), and tracking returns a \texttt{ClaimResponse}; neither is validated against the Da Vinci profiles or sent anywhere. The interface polls step status every 1.5\,s.
 
-\textbf{Corpus and scope.} The retrieval index is built from publicly available documents downloaded from their publishers (\texttt{rag/build\_corpus.py}, retrieval date recorded per file): five Aetna Clinical Policy Bulletins (MRI/CT of the spine \cite{aetna0236}, MRI of the extremities, open MRI units, physical therapy, obesity surgery), CMS National Coverage Determination 220.2 (MRI), one Blue Cross Blue Shield of South Carolina lumbar MRI policy, two UnitedHealthcare policies (commercial MRI/CT site of service; Medicare Advantage radiologic diagnostic procedures) and Cigna's site-of-care policy for MRI/CT (whose clinical imaging criteria are delegated to eviCore and absent here); 171 chunks from 10 documents in total. The UnitedHealthcare and Cigna documents contain no lumbar-MRI clinical criteria. Humana and Medicaid documents are not yet included (no fetchable official policy text was found), and the chatbot says so when asked about them. Patient records come from the open MIMIC-IV demo \cite{mimicdemo} (100 real de-identified patients, hospital-admission data only). Payer submission (EDI 278), payer decisions and the structured coverage fields returned by the policy-scan tool are \emph{simulated}.
+\textbf{Data.} Policies are downloaded from their publishers with the retrieval date stored per file. Patient records: the MIMIC-IV Clinical Database Demo (100 real, de-identified hospital patients) \cite{mimicdemo}; 553 Synthea synthetic patients \cite{synthea}, which add the outpatient back-pain history MIMIC lacks; and uploaded FHIR R4 bundles, kept in memory for two hours and never stored. The appeal-decision index holds 42{,}709 California DMHC independent medical reviews (2001 onward, CC BY) \cite{dmhc_imr}, embedded with the same model and searched within the request's treatment type.
+
+\textbf{Reviewer screen.} Figure~\ref{fig:review} shows what the reviewer sees before deciding: a checklist built only from signals the backend reports (policy evidence retrieved, patient found, diagnosis on record, form complete), the cited passages, the therapy timeline, and similar real reviews. The interface does not claim a criterion is met; it shows the evidence.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{fig/review_timeline.png}\\[3pt]
+\includegraphics[width=\linewidth]{fig/similar_cases.png}
+\caption{Reviewer screen. Top: therapy timeline for an uploaded FHIR patient, with 7.6 weeks of therapy with recorded dates against the 4 weeks the cited Aetna passage asks for; a prescription with no stop date is drawn dashed and not counted. Bottom: two of the most similar real California reviews, one upheld and one overruled, with the reviewer's deciding sentence.}
+\label{fig:review}
+\end{figure}
 
 %-------------------------------------------------------------------------
 \section{Methodology}
 \label{sec:method}
-\textit{Planned for Phase 2 (design only).} (1) \emph{Retrieval}: a set of hand-written queries (payer $\times$ treatment) with labeled relevant passages; metrics Recall@$k$ and MRR, comparing chunk sizes and with/without payer filtering. (2) \emph{Agent trajectory}: for scripted scenarios (approval, denial), check that the tool sequence and arguments are correct across providers; report success rate over repeated runs. (3) \emph{Faithfulness}: fraction of appeal-letter policy claims supported by retrieved passages, judged manually on a sample. (4) \emph{Ablation}: agent with RAG vs.\ static policy dictionary.
+All evaluations are scripts in \texttt{backend/eval}; results are saved with their date, and the app's Evaluation tab charts them. Unless stated otherwise the model is Claude Sonnet 4.6 on Amazon Bedrock and the chatbot retrieves 4 passages per search.
 
+\textbf{Chatbot accuracy (RAG vs.\ no RAG).} We wrote questions with known answers from the policy documents, each with regular-expression patterns the correct answer must contain (\eg ``6 weeks'') and the documents that state it; a script checks every key against the source text. Some questions are not answerable from the corpus (\eg Humana criteria), and the correct behavior is to say so. There are three sets: a first set of 36 (30 answerable), a \emph{held-out} set of 20 (16 answerable) written and committed after all tuning on the first set, and a third set of 15 (12 answerable) written before a later prompt change was tried; 71 questions in total. Each is asked in three conditions: (a) the chatbot with retrieval; (b) the same model with no retrieval, answering from memory; (c) the hard-coded policy table the hackathon version used, placed in the prompt (the ``agent without RAG'' ablation). Scoring is automatic and deliberately coarse: an answer is correct if every pattern matches, and \emph{cited} if a returned source is one of the expected documents.
+
+\textbf{Retrieval.} (1) Document level: 34 hand-written queries, each labeled with the document that answers it; Recall@$k$, MRR and nDCG@5 \cite{jarvelin2002ndcg}, with and without the payer filter. Recall and MRR use the first chunk from the labeled document; nDCG@5 counts every chunk from that document as relevant, so it also measures how much of the top 5 the right policy fills. (2) Passage level: for the 69 answerable chat questions, a hit requires the retrieved chunk to contain the answer pattern. (3) Chunk-size ablation: 80 to 640 words. (4) Real cases: for the 64 California reviews of a lumbar-spine MRI, the case description (cut before the reviewer's reasoning) is used as the query, and a hit is a spine-MRI policy in the top $k$.
+
+\textbf{Agent trajectory.} With the approval step auto-approved, each run is checked for the exact expected tool sequence: five steps for a standard request, six (ending with the appeal) for the denial scenario, and for whether the appeal cites the policy. On Groq gpt-oss-120b we ran 3 runs for each of 4 patients (the MIMIC patient and three uploaded FHIR patients: 8 weeks of therapy, no therapy, opioid history) in both scenarios (24 runs), with the guard on and its interventions logged. On Bedrock we ran 10 runs per scenario (20) with the MIMIC patient across three code versions.
+
+\textbf{Similar real reviews.} Held out by time: 600 reviews from 2025 on are queries, and their neighbors may only come from earlier years. We measure (1) relevance: the share of the 5 nearest with the same treatment and the same diagnosis, against 5 random earlier reviews of the same treatment type; and (2) outcome signal: the share of the 25 nearest that overruled the plan, used as a score for whether the query was overruled (AUC, and the actual overrule rate in bands of the score).
+
+\textbf{Software tests.} 76 unit tests cover the guard, approval and roles, FHIR building and import, therapy counting, replay, the MCP server and the similar-cases search.
+
+%-------------------------------------------------------------------------
 \section{Results}
-\textbf{Retrieval} (\texttt{eval/retrieval\_eval.py}; 171 chunks from 10 real documents; $n{=}29$ hand-written queries, each labeled with the document that answers it; includes four queries using the exact template the agent issues). With the payer filter, Recall@1/3/5 = 0.86/1.00/1.00 and MRR = 0.92; without it, 0.55/0.86/0.90 and MRR = 0.70. The payer filter therefore matters: without it, other payers' lumbar-MRI policies outrank the Aetna bulletin for Aetna-specific questions. Remaining rank-1 misses are confusions between neighboring Aetna imaging bulletins. Caveat: queries were written by the author after reading the documents, the corpus is small, and the label is document-level, not passage-level, so these numbers are a sanity check, not a benchmark.
+\label{sec:results}
 
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lccc@{}}
+\toprule
+ & \multicolumn{2}{c}{Answerable correct} & Unanswerable \\
+Condition & First set & \textbf{Held-out} & handled (held-out) \\
+\midrule
+\textbf{MedBridge (RAG)} & 27/30 & \textbf{29/32 (91\%)} & 4/4, 4/4 \\
+LLM, no retrieval & 22/30 & 6/16 (38\%) & 0/4 \\
+Hard-coded table & 11/30 & 1/16 (6\%) & 4/4 \\
+\bottomrule
+\end{tabular}
+\caption{Chatbot accuracy, Claude Sonnet 4.6 on Bedrock. Held-out RAG is two runs (14/16 and 15/16); the other held-out cells are one run. With retrieval every answerable answer cited a correct source (30/30; 16/16 in both held-out runs).}
+\label{tab:chat}
+\end{table}
 
-\textbf{Real denial cases.} On open data from the California Department of Managed Health Care \cite{dmhc_imr}, we selected the 64 independent medical reviews in which the request was an MRI of the lumbar spine; the reviewer overturned the health plan's denial in 33 of them (52\%). Using only each case's clinical description as the query (cut before any reasoning), retrieval returned a spine-MRI policy (Aetna CPB 0236 or BCBS CAM 709) at rank 1 for 94\% of cases and within the top 3 for 63 of 64, against about 67\% at rank 5 expected by chance. Relevance here is topic-level, not criterion-level, so this shows that retrieval finds the right policy, not that it finds the right criterion.
+\textbf{Chatbot.} Table~\ref{tab:chat} shows that retrieval is what makes the chatbot useful. On the held-out set, the same model answered 91\% of answerable questions with retrieval against 38\% from memory, and the hard-coded table managed 6\%, because it cannot answer detail questions such as exact week counts or BMI thresholds. Without retrieval the model also answered all four unanswerable held-out questions instead of saying it did not know (0/4 handled), which is the failure that matters most in this domain. On the third set, retrieval scored 9/12 in both runs; across all 58 answerable questions it scored 50 and 51 correct in two runs (87\%).
 
-\textbf{Agent trajectory} (\texttt{eval/agent\_eval.py}; current version with the approval gate auto-approved, a real MIMIC-IV demo patient and the real policy corpus; Groq gpt-oss-120b; 5 runs per scenario). The expected tool sequence was produced in 5/5 standard-approval runs and 5/5 denial-and-appeal runs, with no tool errors, and the appeal cited Aetna CPB 0236. Five runs is a small sample, and an earlier 3-run pilot on a previous version once skipped submission, so the sequence is not guaranteed by the model and we have not enforced it in code. Citation-faithfulness and chat-answer evaluation are pending.
+\begin{table}[t]
+\centering\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+Documents (34 queries) & R@1 & R@3 & R@5 & MRR & nDCG@5 \\
+\midrule
+Payer filter on & 0.82 & 0.97 & 1.00 & 0.89 & 0.82 \\
+Payer filter off & 0.53 & 0.79 & 0.85 & 0.66 & 0.51 \\
+\midrule
+Passages (69 questions) & 0.42 & 0.71 & 0.84 & 0.60 & -- \\
+\bottomrule
+\end{tabular}
+\caption{Retrieval. Top: document level. Bottom: the retrieved chunk must contain the answer (filter on); document Recall@1 on the same questions is 0.87.}
+\label{tab:retrieval}
+\end{table}
 
+\textbf{Retrieval.} The payer filter is essential (Table~\ref{tab:retrieval}): without it, other payers' lumbar-MRI policies outrank Aetna's bulletin for Aetna questions. nDCG@5 tells the same story more strongly (0.82 against 0.51): without the filter, the right document is not only ranked lower but fills fewer of the five slots. Passage-level recall is much lower than document-level recall (0.42 against 0.87 at rank 1), so the model often finds the right document but not yet the sentence with the answer, which is why the chatbot retrieves 4 passages. In the chunk-size ablation, MRR with the filter stayed between 0.86 and 0.93 for chunks of 80 to 640 words, while passage Recall@5 rose from 0.74 (80 words) to 0.93 (320 and 640 words): the two measures point in opposite directions, so we kept 160 words. On the 64 real lumbar-MRI reviews, a spine-MRI policy ranked first for 94\% of cases and in the top 3 for 63 of 64, against about 67\% at rank 5 by chance; relevance there is topic-level, not criterion-level.
+
+\textbf{Agent.} The expected tool sequence was produced in \textbf{41 of 44} runs (Table~\ref{tab:agent}). All 20 Bedrock runs and all 12 Groq standard runs succeeded, and in every denial scenario the appeal cited Aetna CPB 0236. The guard refused one out-of-order call (a Groq standard run, which then continued correctly) and no run ended with steps missing. The three failures were Groq denial runs that ended after two steps because the provider rejected a malformed tool call (\texttt{tool\_use\_failed}) and the runner treated that as fatal. We changed the runner to return such errors to the model and retry, with unit tests; a re-run on Groq after the fix was stopped by the free tier's daily token limit, so we report the numbers from before the fix.
+
+\begin{table}[t]
+\centering\small
+\begin{tabular}{@{}llcc@{}}
+\toprule
+Provider & Scenario & Runs & Full sequence \\
+\midrule
+Bedrock & Standard & 10 & 10 \\
+ & Denial + appeal & 10 & 10 \\
+Groq & Standard & 12 & 12 \\
+ & Denial + appeal & 12 & 9 \\
+\midrule
+Total & & 44 & 41 \\
+\bottomrule
+\end{tabular}
+\caption{Agent trajectory with SequenceGuard, approval auto-approved. Bedrock: Claude Sonnet 4.6, MIMIC patient. Groq: gpt-oss-120b, 4 patients $\times$ 3 runs.}
+\label{tab:agent}
+\end{table}
+
+\textbf{Similar real reviews.} Of the 5 nearest earlier reviews, 63.5\% had the same treatment and 42.4\% the same diagnosis, against 15.1\% and 4.0\% for random reviews of the same treatment type. The outcomes carry signal: the share of the 25 nearest that overruled the plan separates overruled from upheld queries with an AUC of 0.73 (0.5 is chance). When at least 60\% of the neighbors overruled the plan, 87\% of those 342 queries were in fact overruled, against 53\% when fewer than 40\% did (125 queries); the overall rate in the sample was 76\%. The signal is weak for small groups (MRI: 25 queries, AUC 0.52).
+
+\textbf{Software.} All 76 unit tests pass. The FHIR importer was checked against Synthea's own FHIR export: on the 89 back-pain patients whose histories agree between the two exports, diagnoses, visits, therapy sessions, prescription dates and imaging match.
+
+%-------------------------------------------------------------------------
 \section{Discussion}
-\textit{To be completed in Phase 2.}
+\textbf{Retrieval matters more than the model.} The same model went from 38\% to 91\% on held-out questions by reading the policy, and from answering questions it could not know to refusing them. A hard-coded table is worse than either, because coverage rules are long-tail details. For a clinic, the citation is as important as the answer: every RAG answer pointed to a correct document, so staff can check it in seconds.
 
+\textbf{Held-out sets changed our conclusions twice.} Retrieving 6 passages instead of 4 fixed two questions on the first set, but on the held-out set it was no better, so the default stayed at 4. A prompt rule asking the model for short search queries made the held-out set perfect, but that was the set where we had found the problem; on the third set, written before the rule, it did no better, and it lost two first-set questions, so it stays off. Without the later sets we would have shipped two changes that were fitted to the questions.
+
+\textbf{Adding documents can hurt.} After a second Blue Cross lumbar policy was added, a question about the South Carolina policy started to fail because the similar Louisiana policy displaced the passage with the duration rule from the top 4. Most persistent misses are in that long document. Keyword plus embedding (hybrid) search is implemented for this case but not yet evaluated.
+
+\textbf{Enforce in code what must not go wrong.} The model chose a sensible tool order in almost every run, but a submission is an outside action, so ``almost'' is not enough. The guard made the order a property of the system rather than of the model, and logged the one time it intervened. The three remaining failures came from the provider's API, not from the model's plan, and the fix was in the runner.
+
+\textbf{Evidence over verdicts.} We deliberately do not let the model decide whether a request meets the policy. The reviewer sees the documented weeks against the policy's weeks and how similar real reviews ended. The similar-case evaluation supports showing outcomes as context (AUC 0.73) but not as a prediction.
+
+\textbf{Deployment.} The system is deployed on AWS (Amplify frontend; EC2 backend calling Claude on Bedrock) and was presented at the Northeastern Seattle MS Student Showcase in December 2026; a recorded real run can be replayed when the LLM quota is exhausted.
+
+%-------------------------------------------------------------------------
 \section{Limitations}
-Known now: simulated payer interfaces; patient data limited to the 100-patient MIMIC-IV demo (no outpatient notes); small policy corpus (10 documents; Aetna, Medicare, Blue Cross Blue Shield of South Carolina, UnitedHealthcare, Cigna site-of-care only; no Humana or Medicaid); no user authentication or roles (the reviewer name is free text); no HIPAA-grade handling of real PHI (the free LLM tier used here must not receive real patient data); appeal drafts require physician review and the system is not a medical or legal decision-maker. An earlier version indexed hand-written policy entries beside the real documents; they outranked the real Aetna bulletin for generic queries, so they were removed from the index. The retrieval evaluation uses author-written queries, which may favor the documents they were written from.
+\textbf{Simulated payer.} Submission, decisions and denials are simulated; the FHIR resources are not validated against the Da Vinci profiles. \textbf{Data.} The policy corpus has 12 documents and no Humana or Medicaid criteria; Cigna's imaging criteria are delegated to eviCore and absent. Patients are de-identified or synthetic; no real patient data was used, and the free LLM tier must not receive any. \textbf{Evaluation.} Questions and retrieval labels were written by the author after reading the documents, and scoring is automatic pattern matching, which once marked a correct refusal as wrong; the sets are small (16 held-out answerable questions), so differences of one or two answers are within run-to-run variation. Agent runs used scripted scenarios with auto-approval, and the post-fix Groq re-run is incomplete. Real-case relevance is topic-level. We have not run a usability study with clinic staff, measured time saved, or had clinicians judge the appeal letters. \textbf{Safety.} MedBridge is not a medical or legal decision-maker: appeals need physician review, and the approval gate depends on the reviewer actually reading the evidence.
+
+\section{Future Work}
+The main weakness of our evaluation is that one person wrote the questions, the labels and the scoring patterns after reading the documents, which can introduce annotator bias and reward surface wording over meaning. We plan three extensions. (1) \textbf{Independent, scalable labels:} generate candidate questions and passage-level relevance labels from the policy documents with an LLM pipeline, then have independent annotators (ideally prior-authorization staff) validate a random sample, so the test set no longer comes from the system's author. (2) \textbf{Human evaluation with agreement:} have at least two raters judge each chatbot answer and appeal draft for correctness, faithfulness to the retrieved passages and relevance, and report inter-annotator agreement with Cohen's $\kappa$ \cite{cohen1960kappa}; only labels with acceptable agreement would be used. (3) \textbf{Semantic scoring checked against humans:} keep the ranking metrics (Recall@$k$, MRR and, added for this paper, nDCG@5) and add passage-level nDCG and an LLM-as-judge score for correctness and faithfulness \cite{zheng2023judge,es2024ragas}, then report how well each automatic score correlates with the human judgments, so we know when pattern matching or the LLM judge can be trusted. Beyond evaluation, we plan to evaluate the hybrid keyword and embedding search, add Humana and Medicaid policies, connect to a payer test endpoint for the FHIR exchange, and run a usability study measuring the time staff save.
 
 {\small
 \bibliographystyle{ieee_fullname}
 \bibliography{refs_medbridge}
 }
+
 \end{document}

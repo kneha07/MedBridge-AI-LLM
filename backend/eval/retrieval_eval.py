@@ -1,4 +1,4 @@
-"""Retrieval evaluation over the real policy corpus: Recall@k and MRR, with vs. without the payer filter.
+"""Retrieval evaluation over the real policy corpus: Recall@k, MRR and nDCG@5, with vs. without the payer filter.
 
 Run from backend/:  python -m eval.retrieval_eval
 Ground truth: each hand-written query names a substring of the document title that answers it.
@@ -6,6 +6,7 @@ Queries were written from reading the documents, then phrased the way staff woul
 the last group uses the exact query template the agent issues.
 """
 import json
+import math
 import sys
 
 from rag import store
@@ -59,17 +60,35 @@ QUERIES = [  # (payer, query, relevant title substring)
 ]
 
 
+def _chunk_titles() -> list[str]:
+    col = store._get_collection()
+    return [m.get("title") or "" for m in col.get(include=["metadatas"])["metadatas"]]
+
+
+def ndcg(rels: list[int], n_relevant: int) -> float:
+    """nDCG over a ranked list of binary relevances; the ideal ranking puts min(k, n_relevant) relevant items first."""
+    dcg = sum(r / math.log2(i + 2) for i, r in enumerate(rels))
+    ideal = sum(1 / math.log2(i + 2) for i in range(min(len(rels), n_relevant)))
+    return dcg / ideal if ideal else 0.0
+
+
 def evaluate(queries, use_payer_filter: bool, k: int = max(KS)) -> dict:
-    ranks, misses = [], []
+    """Recall@k and MRR count the first chunk from the labeled document. nDCG@k counts every chunk from that
+    document as relevant, so it also rewards filling the top k with the right policy."""
+    ranks, misses, ndcgs = [], [], []
+    titles = _chunk_titles()
     for payer, q, relevant in queries:
         hits = store.search(q, k=k, payer=payer if use_payer_filter else None)
-        rank = next((i + 1 for i, h in enumerate(hits) if relevant in (h["title"] or "")), None)
+        rels = [int(relevant in (h["title"] or "")) for h in hits]
+        rank = next((i + 1 for i, r in enumerate(rels) if r), None)
+        ndcgs.append(ndcg(rels, sum(relevant in t for t in titles)))
         ranks.append(rank)
         if rank is None or rank > 1:
             misses.append({"query": q, "expected": relevant, "rank": rank, "top": hits[0]["title"] if hits else None})
     n = len(ranks)
     out = {f"recall@{c}": round(sum(r is not None and r <= c for r in ranks) / n, 3) for c in KS}
     out["mrr"] = round(sum(1 / r for r in ranks if r) / n, 3)
+    out[f"ndcg@{k}"] = round(sum(ndcgs) / n, 3)
     out["n"] = n
     return out, misses
 
