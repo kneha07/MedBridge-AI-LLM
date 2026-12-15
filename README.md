@@ -77,12 +77,12 @@ Downloaded from the publishers by `python -m rag.build_corpus` (source URL and r
 
 ### Retrieval evaluation
 
-`python -m eval.retrieval_eval` — 34 hand-written questions, each labeled with the document that answers it.
+`python -m eval.retrieval_eval` — 34 hand-written questions, each labeled with the document that answers it. nDCG@5 counts every chunk from that document as relevant, so it also measures how much of the top 5 the right policy fills.
 
-| | Recall@1 | Recall@3 | MRR |
-|---|---|---|---|
-| With payer filter | 0.82 | 0.97 | 0.89 |
-| Without payer filter | 0.53 | 0.79 | 0.66 |
+| | Recall@1 | Recall@3 | MRR | nDCG@5 |
+|---|---|---|---|---|
+| With payer filter | 0.82 | 0.97 | 0.89 | 0.82 |
+| Without payer filter | 0.53 | 0.79 | 0.66 | 0.51 |
 
 On the generic "Blue Cross Blue Shield … MRI" queries the Louisiana policy can now rank first although the query was labeled with the South Carolina one; both are valid answers, but the scorer counts only the labeled document, so those rows lower Recall@1.
 
