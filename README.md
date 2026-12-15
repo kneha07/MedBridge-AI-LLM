@@ -25,6 +25,12 @@ MedBridge is an LLM agent for clinic staff. It scans a payer's policy, analyzes 
 
 ## Demo
 
+**Live app:** https://medbridge-ai-llm.amplify.app (demo accounts: `bob` / PIN 1357 prepares requests, `alice` / PIN 2468 approves them).
+
+[Phase 2 demo video (2 min, MP4, no audio)](presentation/MedBridge_Phase2_demo.mp4): a screen recording of the current app. It shows the policy chatbot answering with cited sources (and saying when a payer is not covered), then a full request: demo patient, agent steps, reviewer approval, a simulated denial and the drafted appeal. Live answers from gpt-oss-120b on Groq; the waiting parts are sped up 4×.
+
+**Documents:** [final paper (PDF)](INFO7375_template_final_project/medbridge_report.pdf) · [Phase 1 paper (PDF)](MedBridge_Phase1_Preliminary_Paper.pdf) · [showcase poster (PDF)](presentation/poster/Kumari_Neha_MedBridge_poster.pdf)
+
 [Explainer video (63 s, MP4)](presentation/MedBridge_explainer.mp4): an animated walk-through of the current version: the problem, an agent run with the approval gate, the tool-order guard and the evaluation results. The run shown in the video is an illustration with demo data, not a screen recording.
 
 [Demo video of the hackathon prototype](https://drive.google.com/file/d/1cygGQlXmpLLv3FvAu5zmC6dwqmULOCZ2/view?usp=drive_link) (earlier version: no approval step, chatbot or real policy corpus). The screenshots in `frontend/src/assets` are from that version too.
